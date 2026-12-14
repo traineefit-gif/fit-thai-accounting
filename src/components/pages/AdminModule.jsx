@@ -1,0 +1,3023 @@
+import React, { useState, useMemo } from 'react';
+import {
+  Search, ArrowRight, Link2, PlusCircle, Wallet, ArrowDownCircle, ArrowUpCircle,
+  Inbox, Zap, RefreshCw, Send, CheckCircle2, Sparkles,
+  FileCheck2, Upload, CreditCard, ExternalLink
+} from 'lucide-react';
+import { useAccounting } from '../../context/AccountingContext';
+import { callGAS } from '../../services/gasApi';
+import { DataTable, StatusBadge, KpiCard, Modal } from '../common/SharedUI';
+import { QuickPaidExpenseModal } from '../common/QuickPaidExpenseModal';
+
+const BADGE_COLORS = {
+  INV: 'bg-blue-50 text-blue-700 border-blue-200',
+  TAX: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  TAXINV: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  REC: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  PAY: 'bg-amber-50 text-amber-700 border-amber-200',
+  PO: 'bg-purple-50 text-purple-700 border-purple-200',
+  CN: 'bg-rose-50 text-rose-700 border-rose-200',
+  PETTYCASH: 'bg-teal-50 text-teal-700 border-teal-200'
+};
+
+const UI_TXT = {
+  TH: {
+    syncBtn: 'ซิงก์ข้อมูล',
+    syncing: 'กำลังซิงก์...',
+    pendingDocsNav: 'เอกสารรอตรวจ',
+    pendingClaimsNav: 'ใบเบิกพนักงานรออนุมัติ',
+    waitingPayNav: 'รอชำระ & จับคู่สลิป',
+    step1Title: 'เอกสารที่ยืนยันแล้ว (Confirmed)',
+    step1Sub: 'PO, Quotation, Invoice, Slip, Receipt',
+    step2Title: 'จับคู่รวบชุดเอกสารอัตโนมัติ',
+    step2Sub: 'เทียบคู่ค้า ยอดเงิน วันที่ และเลขอ้างอิง',
+    step3Title: 'รวบชุดเอกสารเป็นรายการจ่ายเดียว',
+    step3Sub: 'พร้อมตรวจสอบและส่งชำระเงิน',
+    tabPending: '⏳ รอตรวจสอบ (Pending)',
+    tabConfirmed: '✅ ยืนยันแล้ว (Confirmed)',
+    filterAll: 'ทุกประเภท',
+    filterCompany: 'บิลบริษัท',
+    filterStaff: 'ใบเสร็จพนักงาน',
+    filterPetty: 'เงินสดย่อย',
+    searchDocPlaceholder: '🔍 ค้นหารหัส, คู่ค้า, ชื่อไฟล์...',
+    colType: 'ประเภท',
+    colIdDate: 'รหัส & วันที่',
+    colPartnerApplicant: 'คู่ค้า / ผู้เบิก',
+    colAmount: 'จำนวนเงิน',
+    colLinkStatus: 'สถานะเชื่อมโยง',
+    colActions: 'จัดการ',
+    linkedExpense: '✓ ลงค่าใช้จ่ายบริษัทแล้ว',
+    linkedClaim: '✓ ส่งเบิกพนักงานแล้ว',
+    closePaidBtn: 'ปิดยอด Paid',
+    checkConfirmBtn: 'ตรวจ & ยืนยัน',
+    viewDocBtn: 'ดูเอกสาร',
+    inspectTitle: '📄 ตรวจสอบเอกสาร',
+    openNewTab: 'เปิดแท็บใหม่ ↗',
+    noPreview: 'ไม่มีตัวอย่างไฟล์',
+    reExtractBtn: 'ให้ AI อ่านข้อมูลใหม่',
+    reExtracting: 'AI กำลังอ่าน...',
+    docTypeLabel: 'ประเภทเอกสาร',
+    docDateLabel: 'วันที่เอกสาร *',
+    partnerLabel: 'คู่ค้า / ผู้รับเงิน (Partner Name)',
+    refNoLabel: 'เลขที่อ้างอิง (Ref No.)',
+    totalAmountLabel: 'จำนวนเงินรวม',
+    summaryLabel: 'รายละเอียดรายการ (Item Summary)',
+    cancelBtn: 'ยกเลิก',
+    createPaidBtn: 'สร้างค่าใช้จ่าย & ปิดยอด Paid',
+    confirmDocBtn: 'ยืนยันเอกสาร (Confirm)',
+    saveChangesBtn: 'บันทึกการแก้ไข',
+    saving: 'กำลังบันทึก...',
+    ceHeader: 'ค่าใช้จ่ายบริษัท (Company Expenses)',
+    ceSub: 'รายการค่าใช้จ่ายที่ AI จับคู่ชุดเอกสารจาก List Document (Confirmed) ให้อัตโนมัติ',
+    unmatchedBtn: 'เอกสารรอจับคู่จาก List Document',
+    backToListBtn: 'กลับหน้ารายการ',
+    stdTplBtn: 'ค่าใช้จ่ายมาตรฐาน',
+    createCeBtn: '+ สร้างค่าใช้จ่ายบริษัท',
+    kpiAllTitle: '📑 รายการค่าใช้จ่ายทั้งหมด',
+    kpiAllFoot: 'รายการค่าใช้จ่ายที่รวบชุดเอกสารแล้ว',
+    kpiReadyTitle: '⚡ พร้อมส่งชำระเงิน / AI จับคู่ครบ',
+    kpiReadyTag: 'อยู่บนสุด',
+    kpiReadyFoot: 'เอกสารครบชุด พร้อมส่งเข้าคิวชำระเงิน',
+    kpiIncTitle: '⚠️ ชุดเอกสารไม่ครบ / รอตรวจสอบ',
+    kpiIncTag: 'ต้องเช็ก',
+    kpiIncFoot: 'ยังไม่พบเอกสารแนบหรือรอจับคู่จาก List Document',
+    kpiPaidTitle: '✅ ส่งชำระเงิน / จ่ายแล้ว',
+    kpiPaidFoot: 'รายการที่เข้าคิวรอจ่ายและชำระเงินเสร็จสิ้น',
+    pillAll: 'ทั้งหมด',
+    pillCompany: 'ค่าใช้จ่ายบริษัท',
+    pillStaff: 'เบิกคืนพนักงาน',
+    searchExpPlaceholder: '🔍 ค้นหา Exp ID, คู่ค้า, เลขที่ PO/INV...',
+    allMonths: 'ทุกเดือน',
+    groupByStatus: 'จัดกลุ่มตามสถานะ',
+    listExpHeader: 'รายการค่าใช้จ่ายบริษัท (List Expense',
+    listExpTip: '💡 คลิกที่ป้ายเอกสารเพื่อเปิดดูไฟล์ หรือคลิกที่แถวเพื่อดูรายละเอียด',
+    colPayee: 'ผู้รับเงิน / คู่ค้า',
+    colBundle: 'ชุดเอกสารที่ AI จับคู่ให้ (BUNDLE)',
+    colCategory: 'หมวดหมู่',
+    colStatus: 'สถานะ',
+    aiMatchedNote: '✨ AI จับคู่ชุดเอกสาร',
+    noBundleNote: '— ยังไม่มีเอกสารแนบในชุด —',
+    waitDocNote: '⚠ รอเอกสารจาก List Document',
+    statusWaitDoc: 'รอตรวจสอบเอกสาร',
+    sendPayBtn: 'ส่งชำระเงิน',
+    checkBtn: 'ตรวจสอบ',
+    detailBtn: 'ดูรายละเอียด',
+    unmatchedSlipsTab: 'สลิปรอจับคู่',
+    emptySlips: 'ไม่มีสลิปที่รอจับคู่ในขณะนี้',
+    unitItems: 'รายการ',
+    unitSheets: 'ใบ',
+    paySec1Title: '1. รายการที่ต้องชำระ (PAYABLE DETAILS)',
+    paySec2Title: '2. หลักฐานการโอนเงิน (SLIP & VERIFICATION)',
+    payModeDrive: 'เลือกสลิปจาก AI Drive',
+    payModeUpload: 'อัปโหลดสลิปใหม่',
+    payModeDirect: 'บันทึกจ่ายตรง',
+    paySelectSlipLabel: 'เลือกสลิปโอนเงินที่ AI อ่านข้อมูลเข้ามาแล้ว:',
+    payNoSlipInDrive: 'ไม่พบสลิป (PAYMENTSLIP) ที่รอจับคู่ใน AI Drive',
+    payUploadPrompt: 'คลิกเพื่อเลือกไฟล์สลิปโอนเงิน (JPG, PNG, PDF)',
+    payDirectTitle: 'บันทึกการชำระเงินโดยตรง (ไม่แนบไฟล์สลิป)',
+    payDirectSub: 'ระบบจะบันทึกวันที่โอนและเปลี่ยนสถานะเป็น Paid ทันที',
+    payDateLabel: 'วันที่โอนเงินจริง *',
+    payMethodLabel: 'ช่องทางการชำระเงิน',
+    payActualAmtLabel: 'ยอดโอนจริง (THB) *',
+    payConfirmBtn: '✓ ยืนยันการชำระเงิน & บันทึกหลักฐาน (Mark as Paid)',
+    payProcessing: 'กำลังบันทึกการชำระเงิน...',
+    payExactBadge: '✅ ยอดเงินตรงกัน 100%',
+    payDiffBadge: '⚠️ ยอดเงินไม่ตรงกับรายการจ่าย',
+    saveAsTplLabel: '📌 บันทึกรายการนี้เป็นค่าใช้จ่ายมาตรฐานใหม่ (RD_Expense_Template)',
+    tplSavedToast: '📌 บันทึก "{title}" ลง RD_Expense_Template เรียบร้อย',
+    tplConditionToast: '📌 เงื่อนไขเทมเพลต: {remark}'
+  },
+  EN: {
+    syncBtn: 'Sync Data',
+    syncing: 'Syncing...',
+    pendingDocsNav: 'Pending Docs',
+    pendingClaimsNav: 'Pending Claims',
+    waitingPayNav: 'Waiting Payment & Slips',
+    step1Title: 'Confirmed Documents',
+    step1Sub: 'PO, Quotation, Invoice, Slip, Receipt',
+    step2Title: 'Auto Bundle Matching',
+    step2Sub: 'Matches supplier, amount, date & reference',
+    step3Title: 'Grouped Single Payable',
+    step3Sub: 'Ready for review and payment queue',
+    tabPending: '⏳ Pending Review',
+    tabConfirmed: '✅ Confirmed',
+    filterAll: 'All Tracks',
+    filterCompany: 'Company Bills',
+    filterStaff: 'Staff Receipts',
+    filterPetty: 'Petty Cash',
+    searchDocPlaceholder: '🔍 Search ID, supplier, filename...',
+    colType: 'Type',
+    colIdDate: 'ID & Date',
+    colPartnerApplicant: 'Supplier / Applicant',
+    colAmount: 'Amount',
+    colLinkStatus: 'Link Status',
+    colActions: 'Actions',
+    linkedExpense: '✓ Linked to Company Exp',
+    linkedClaim: '✓ Linked to Staff Claim',
+    closePaidBtn: 'Quick Paid',
+    checkConfirmBtn: 'Check & Confirm',
+    viewDocBtn: 'View Doc',
+    inspectTitle: '📄 Document Inspection',
+    openNewTab: 'Open New Tab ↗',
+    noPreview: 'No file preview available',
+    reExtractBtn: 'AI Re-Extract',
+    reExtracting: 'AI Reading...',
+    docTypeLabel: 'Document Type',
+    docDateLabel: 'Document Date *',
+    partnerLabel: 'Supplier / Payee (Partner Name)',
+    refNoLabel: 'Reference No.',
+    totalAmountLabel: 'Total Amount',
+    summaryLabel: 'Item Summary',
+    cancelBtn: 'Cancel',
+    createPaidBtn: 'Create Expense & Mark Paid',
+    confirmDocBtn: 'Confirm Document',
+    saveChangesBtn: 'Save Changes',
+    saving: 'Saving...',
+    ceHeader: 'Company Expenses',
+    ceSub: 'Expenses automatically bundled with Confirmed documents from List Document by AI',
+    unmatchedBtn: 'Unmatched Docs from List Document',
+    backToListBtn: 'Back to Expenses',
+    stdTplBtn: 'Standard Templates',
+    createCeBtn: '+ Create Company Expense',
+    kpiAllTitle: '📑 All Expenses',
+    kpiAllFoot: 'Total bundled expense records',
+    kpiReadyTitle: '⚡ Ready to Pay / AI Matched',
+    kpiReadyTag: 'Top Priority',
+    kpiReadyFoot: 'Complete bundle, ready for payment queue',
+    kpiIncTitle: '⚠️ Incomplete Bundle / Check',
+    kpiIncTag: 'Action Needed',
+    kpiIncFoot: 'Missing attachment or awaiting document match',
+    kpiPaidTitle: '✅ Sent to Payment / Paid',
+    kpiPaidFoot: 'Queued for payment or completed',
+    pillAll: 'All',
+    pillCompany: 'Company Direct',
+    pillStaff: 'Staff Reimbursement',
+    searchExpPlaceholder: '🔍 Search Exp ID, supplier, PO/INV...',
+    allMonths: 'All Months',
+    groupByStatus: 'Group by Status',
+    listExpHeader: 'Company Expense List (List Expense',
+    listExpTip: '💡 Click a document badge to open file, or click a row for details',
+    colPayee: 'Payee / Supplier',
+    colBundle: 'AI Matched Bundle (BUNDLE)',
+    colCategory: 'Category',
+    colStatus: 'Status',
+    aiMatchedNote: '✨ AI Matched Bundle',
+    noBundleNote: '— No documents attached yet —',
+    waitDocNote: '⚠ Awaiting doc from List Document',
+    statusWaitDoc: 'Pending Docs',
+    sendPayBtn: 'Send to Pay',
+    checkBtn: 'Review',
+    detailBtn: 'Details',
+    unmatchedSlipsTab: 'Unmatched Slips',
+    emptySlips: 'No unmatched transfer slips',
+    unitItems: 'items',
+    unitSheets: 'docs',
+    paySec1Title: '1. PAYABLE DETAILS',
+    paySec2Title: '2. SLIP & VERIFICATION',
+    payModeDrive: 'Select from AI Drive',
+    payModeUpload: 'Upload New Slip',
+    payModeDirect: 'Direct Mark Paid',
+    paySelectSlipLabel: 'Select an unmatched transfer slip from AI Drive:',
+    payNoSlipInDrive: 'No unmatched PAYMENTSLIP found in AI Drive',
+    payUploadPrompt: 'Click to upload transfer slip (JPG, PNG, PDF)',
+    payDirectTitle: 'Record Payment Directly (No Slip File)',
+    payDirectSub: 'Records transfer date and marks status as Paid immediately',
+    payDateLabel: 'Actual Transfer Date *',
+    payMethodLabel: 'Payment Method',
+    payActualAmtLabel: 'Actual Paid Amount (THB) *',
+    payConfirmBtn: '✓ Confirm Payment & Save Evidence (Mark as Paid)',
+    payProcessing: 'Processing payment...',
+    payExactBadge: '✅ 100% Amount Match',
+    payDiffBadge: '⚠️ Amount differs from payable',
+    saveAsTplLabel: '📌 Save as a new Standard Expense Template (RD_Expense_Template)',
+    tplSavedToast: '📌 Saved "{title}" to RD_Expense_Template',
+    tplConditionToast: '📌 Template Note: {remark}'
+  },
+  JP: {
+    syncBtn: 'データ同期',
+    syncing: '同期中...',
+    pendingDocsNav: '確認待ち書類',
+    pendingClaimsNav: '承認待ち精算',
+    waitingPayNav: '支払待ち・明細照合',
+    step1Title: '確定済み書類 (Confirmed)',
+    step1Sub: 'PO・見積書・請求書・振込明細・領収書',
+    step2Title: 'AI 自動書類バンドル照合',
+    step2Sub: '取引先・金額・日付・参照番号を自動照合',
+    step3Title: '単一の支払データへ統合',
+    step3Sub: '確認後すぐに支払いキューへ送信可能',
+    tabPending: '⏳ 確認待ち (Pending)',
+    tabConfirmed: '✅ 確定済み (Confirmed)',
+    filterAll: 'すべて',
+    filterCompany: '会社請求書',
+    filterStaff: 'スタッフ領収書',
+    filterPetty: '小口現金',
+    searchDocPlaceholder: '🔍 ID・取引先・ファイル名で検索...',
+    colType: '区分',
+    colIdDate: 'ID & 日付',
+    colPartnerApplicant: '取引先 / 申請者',
+    colAmount: '金額',
+    colLinkStatus: '紐付け状況',
+    colActions: '操作',
+    linkedExpense: '✓ 会社経費に紐付け済',
+    linkedClaim: '✓ 経費精算に紐付け済',
+    closePaidBtn: '即時支払完了',
+    checkConfirmBtn: '確認・確定',
+    viewDocBtn: '書類を表示',
+    inspectTitle: '📄 書類内容の確認',
+    openNewTab: '新しいタブで開く ↗',
+    noPreview: 'プレビューを表示できません',
+    reExtractBtn: 'AI 再読み取り',
+    reExtracting: 'AI 読み取り中...',
+    docTypeLabel: '書類種別',
+    docDateLabel: '書類日付 *',
+    partnerLabel: '取引先 / 支払先 (Partner Name)',
+    refNoLabel: '参照番号 (Ref No.)',
+    totalAmountLabel: '合計金額',
+    summaryLabel: '内容・明細 (Item Summary)',
+    cancelBtn: 'キャンセル',
+    createPaidBtn: '経費作成＆支払完了 (Paid)',
+    confirmDocBtn: '書類を確定する (Confirm)',
+    saveChangesBtn: '変更を保存',
+    saving: '保存中...',
+    ceHeader: '会社経費 (Company Expenses)',
+    ceSub: 'List Document（確定済み）から AI が自動的に書類セットを照合した経費一覧',
+    unmatchedBtn: 'List Document の未照合書類',
+    backToListBtn: '経費一覧に戻る',
+    stdTplBtn: '標準経費テンプレート',
+    createCeBtn: '+ 会社経費を作成',
+    kpiAllTitle: '📑 経費合計',
+    kpiAllFoot: '統合済みの経費レコード総数',
+    kpiReadyTitle: '⚡ 支払送信可能 / AI照合完了',
+    kpiReadyTag: '最上位表示',
+    kpiReadyFoot: '書類完備・支払いキューへ送信可能',
+    kpiIncTitle: '⚠️ 書類不足 / 要確認',
+    kpiIncTag: '要確認',
+    kpiIncFoot: '添付書類なし、または書類照合待ち',
+    kpiPaidTitle: '✅ 支払送信済み / 支払完了',
+    kpiPaidFoot: '支払い待ちキュー・完了済み項目',
+    pillAll: 'すべて',
+    pillCompany: '会社経費',
+    pillStaff: 'スタッフ立替',
+    searchExpPlaceholder: '🔍 Exp ID・取引先・PO/INV番号...',
+    allMonths: '全期間',
+    groupByStatus: 'ステータス別にグループ化',
+    listExpHeader: '会社経費一覧 (List Expense',
+    listExpTip: '💡 書類バッジをクリックでファイル表示、行クリックで詳細を表示',
+    colPayee: '支払先 / 取引先',
+    colBundle: 'AI 照合済み書類セット (BUNDLE)',
+    colCategory: '勘定科目',
+    colStatus: 'ステータス',
+    aiMatchedNote: '✨ AI 書類セット照合済み',
+    noBundleNote: '— 添付書類なし —',
+    waitDocNote: '⚠ List Document からの書類待ち',
+    statusWaitDoc: '書類確認待ち',
+    sendPayBtn: '支払いへ送信',
+    checkBtn: '確認する',
+    detailBtn: '詳細を見る',
+    unmatchedSlipsTab: '未照合振込明細',
+    emptySlips: '未照合の振込明細はありません',
+    unitItems: '件',
+    unitSheets: '枚',
+    paySec1Title: '1. 支払い対象詳細 (PAYABLE DETAILS)',
+    paySec2Title: '2. 振込明細の照合・添付 (SLIP & VERIFICATION)',
+    payModeDrive: 'AI Drive から選択',
+    payModeUpload: '新規明細アップロード',
+    payModeDirect: '直接支払確定',
+    paySelectSlipLabel: 'AI Drive の未照合振込明細を選択:',
+    payNoSlipInDrive: 'AI Drive に未照合の振込明細がありません',
+    payUploadPrompt: 'クリックして振込明細ファイルを選択 (JPG, PNG, PDF)',
+    payDirectTitle: '明細ファイルなしで直接支払確定',
+    payDirectSub: '振込日を記録し、ステータスを即時に Paid へ更新します',
+    payDateLabel: '実際の振込日 *',
+    payMethodLabel: '支払い方法',
+    payActualAmtLabel: '実支払金額 (THB) *',
+    payConfirmBtn: '✓ 支払いを確定して保存 (Mark as Paid)',
+    payProcessing: '支払い処理中...',
+    payExactBadge: '✅ 金額100%一致',
+    payDiffBadge: '⚠️ 請求金額と差異があります',
+    saveAsTplLabel: '📌 新しい標準経費テンプレートとして保存 (RD_Expense_Template)',
+    tplSavedToast: '📌 「{title}」を標準経費テンプレートに保存しました',
+    tplConditionToast: '📌 テンプレート条件: {remark}'
+  }
+};
+
+function renderTrackBadge(track) {
+  if (track === 'STAFF') {
+    return <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-purple-100 text-purple-800">STAFF</span>;
+  }
+  if (track === 'PETTY_CASH') {
+    return <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-teal-100 text-teal-800">PETTY CASH</span>;
+  }
+  return <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-100 text-blue-800">COMPANY</span>;
+}
+
+export default function AdminModule() {
+  const {
+    activeMenu, setActiveMenu, lang, t, notify, loading, refreshAllData,
+    documents, setDocuments, settlements, expenses, setExpenses,
+    slips, setSlips, suppliers, templates, pettyCash, savePettyCashEntry,
+    approveSettlement, returnSettlement, saveCompanyExpense, linkDocToExpense,
+    reExtractSlip
+  } = useAccounting();
+
+  const L = UI_TXT[lang] || UI_TXT.TH;
+
+  const [docTab, setDocTab] = useState('PENDING');
+  const [docTrackFilter, setDocTrackFilter] = useState('ALL');
+  const [docSearch, setDocSearch] = useState('');
+  const [inspectingDoc, setInspectingDoc] = useState(null);
+  const [docEditForm, setDocEditForm] = useState(null);
+  const [confirmingDoc, setConfirmingDoc] = useState(false);
+  const [reReadingAi, setReReadingAi] = useState(false);
+
+  const [showAiInbox, setShowAiInbox] = useState(false);
+  const [activeDocId, setActiveDocId] = useState(null);
+  const [creatingFromDoc, setCreatingFromDoc] = useState(null);
+  const [quickPaidTarget, setQuickPaidTarget] = useState(null);
+
+  const [viewingSet, setViewingSet] = useState(null);
+  const [returnReason, setReturnReason] = useState('');
+
+  const [companyTab, setCompanyTab] = useState('EXPENSES');
+  const [bucketFilter, setBucketFilter] = useState('ALL');
+  const [typeFilter, setTypeFilter] = useState('ALL');
+  const [expSearch, setExpSearch] = useState('');
+  const [expMonth, setExpMonth] = useState('');
+  const [groupByStatus, setGroupByStatus] = useState(false);
+
+  const [selectedExpIds, setSelectedExpIds] = useState([]);
+  const [creatingDirect, setCreatingDirect] = useState(false);
+  const [editingExpId, setEditingExpId] = useState(null);
+
+  const [payTab, setPayTab] = useState('WAITING');
+  const [activePayExpId, setActivePayExpId] = useState(null);
+  const [paySlipMode, setPaySlipMode] = useState('drive');
+  const [selectedDriveDocId, setSelectedDriveDocId] = useState('');
+  const [uploadedSlipFile, setUploadedSlipFile] = useState(null);
+  const [payDateInput, setPayDateInput] = useState(() => new Date().toISOString().slice(0, 10));
+  const [payMethodInput, setPayMethodInput] = useState('Bank Transfer');
+  const [payAmountInput, setPayAmountInput] = useState(0);
+  const [processingPay, setProcessingPay] = useState(false);
+
+  const [archiveQuery, setArchiveQuery] = useState('');
+  const [staffExpSearch, setStaffExpSearch] = useState('');
+  const [staffExpStatusFilter, setStaffExpStatusFilter] = useState('ALL');
+  const [supplierQuery, setSupplierQuery] = useState('');
+  const [settingsTab, setSettingsTab] = useState('SUPPLIERS');
+  const [pcSearch, setPcSearch] = useState('');
+  const [pcPeriodFilter, setPcPeriodFilter] = useState('INIT');
+  const [pcModalOpen, setPcModalOpen] = useState(false);
+  const [pcEntryType, setPcEntryType] = useState('OUT');
+  const [pcForm, setPcForm] = useState({
+    date: new Date().toISOString().slice(0, 10),
+    amount: '',
+    typeDetail: 'Office supplies',
+    refNo: new Date().toISOString().slice(0, 7).replace('-', ''),
+    linkFile: '',
+    memo: '',
+    docId: '',
+    docFy: '',
+    docRow: ''
+  });
+  const [savingPc, setSavingPc] = useState(false);
+
+  const openDocInspector = (doc) => {
+    setInspectingDoc(doc);
+    setDocEditForm({
+      DocType: doc.docType || 'RECEIPT',
+      DocDate: String(doc.receiptDate || '').slice(0, 10),
+      PartnerName: doc.supplier || '',
+      RefNo: doc.invoiceNo || '',
+      Currency: doc.currency || 'THB',
+      Amount: Number(doc.amount || 0),
+      VAT: Number(doc.vat || 0),
+      WHT: Number(doc.wht || 0),
+      ItemSummary: doc.description || ''
+    });
+  };
+
+  const handleConfirmDocument = async () => {
+    if (!inspectingDoc || !docEditForm) return;
+    if (!docEditForm.DocDate) {
+      notify(L.docDateLabel, 'warning');
+      return;
+    }
+
+    setConfirmingDoc(true);
+    try {
+      let res = null;
+      if (inspectingDoc.fy && inspectingDoc.row) {
+        res = await callGAS('confirmDocument', {
+          fy: inspectingDoc.fy,
+          row: inspectingDoc.row,
+          formData: docEditForm,
+          itemsData: []
+        });
+      }
+
+      const newFileName = res?.renamedFile || inspectingDoc.fileName;
+
+      setDocuments(prev => prev.map(d =>
+        d.id === inspectingDoc.id
+          ? {
+              ...d,
+              docType: docEditForm.DocType,
+              receiptDate: docEditForm.DocDate,
+              supplier: docEditForm.PartnerName,
+              invoiceNo: docEditForm.RefNo,
+              currency: docEditForm.Currency,
+              amount: Number(docEditForm.Amount) || 0,
+              vat: Number(docEditForm.VAT) || 0,
+              wht: Number(docEditForm.WHT) || 0,
+              amountThb: Number(docEditForm.Amount) || 0,
+              description: docEditForm.ItemSummary,
+              fileName: newFileName,
+              status: 'Confirmed'
+            }
+          : d
+      ));
+
+      notify(res?.renamedFile
+        ? `ยืนยันและเปลี่ยนชื่อไฟล์เป็น ${res.renamedFile} เรียบร้อย`
+        : `Confirmed: ${inspectingDoc.id}`
+      );
+      setInspectingDoc(null);
+      setDocEditForm(null);
+      refreshAllData(true);
+    } catch (err) {
+      notify(`Error: ${err.message}`, 'error');
+    } finally {
+      setConfirmingDoc(false);
+    }
+  };
+
+  const confirmedCompanyDocs = useMemo(() => documents.filter(
+    d => (d.track === 'COMPANY' || d.track === 'PETTY_CASH') && d.status === 'Confirmed' && !['PAYMENTSLIP', 'BANKSTMT'].includes(String(d.docType || '').toUpperCase())
+  ), [documents]);
+
+  const unmatchedCompanyDocs = useMemo(() => confirmedCompanyDocs.filter(
+    d => !d.expenseId && !d.purchaseId
+  ), [confirmedCompanyDocs]);
+
+  const driveSlipDocs = useMemo(() => documents.filter(
+    d => ['PAYMENTSLIP', 'SLIP', 'BANKSTMT'].includes(String(d.docType || '').toUpperCase()) && !d.expenseId && !d.purchaseId
+  ), [documents]);
+
+  const submittedSets = settlements.filter(s => s.status === 'Submitted');
+  const waitingPays = expenses.filter(e => e.status === 'Waiting Payment');
+
+  const formatStandardDate = (val) => {
+    const s = String(val || '').trim();
+    if (!s) return '—';
+    return s.slice(0, 10).replace(/\//g, '-');
+  };
+
+  const formatStandardExpId = (e) => {
+    if (e.originType === 'STAFF_REIMBURSEMENT') {
+      return e.settlementId || e.id || '—';
+    }
+    const raw = String(e.id || '').trim();
+    if (!raw) return '—';
+    if (/^EXP-/i.test(raw)) return raw.toUpperCase();
+    const head = raw.includes('_') ? raw.split('_')[0] : raw.replace(/^#/, '');
+    return `EXP-${head.toUpperCase()}`;
+  };
+
+  const enrichedExpenses = useMemo(() => {
+    return expenses.map(e => {
+      const badges = Array.isArray(e.bundleBadges) ? e.bundleBadges : [];
+      const docCount = e.bundleCount !== undefined ? e.bundleCount : (badges.length || (e.relatedDocIds || []).length);
+      let bucket = e.bucket;
+      if (!bucket) {
+        if (e.status === 'Paid' || e.status === 'Waiting Payment' || e.originType === 'STAFF_REIMBURSEMENT') {
+          bucket = 'SENT_PAID';
+        } else if (docCount === 0) {
+          bucket = 'INCOMPLETE';
+        } else {
+          bucket = 'CONFIRMED';
+        }
+      }
+      const shortId = formatStandardExpId(e);
+      const docDate = formatStandardDate(e.docDate);
+      return { ...e, bucket, bundleBadges: badges, bundleCount: docCount, shortId, docDate };
+    });
+  }, [expenses]);
+
+  const baseForKpi = useMemo(() => {
+    const q = expSearch.trim().toLowerCase();
+    return enrichedExpenses.filter(e => {
+      if (typeFilter !== 'ALL' && e.originType !== typeFilter) return false;
+      if (expMonth && !String(e.docDate || '').startsWith(expMonth)) return false;
+      if (q) {
+        const hay = [e.id, e.shortId, e.title, e.supplier, e.category, ...(e.bundleBadges || []).map(b => `${b.code} ${b.label}`)].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [enrichedExpenses, typeFilter, expMonth, expSearch]);
+
+  const readyList = useMemo(() => baseForKpi.filter(e => e.bucket === 'CONFIRMED'), [baseForKpi]);
+  const incompleteList = useMemo(() => baseForKpi.filter(e => e.bucket === 'INCOMPLETE'), [baseForKpi]);
+  const sentPaidList = useMemo(() => baseForKpi.filter(e => e.bucket === 'SENT_PAID'), [baseForKpi]);
+
+  const filteredExpenses = useMemo(() => {
+    const prio = { CONFIRMED: 1, INCOMPLETE: 2, SENT_PAID: 3 };
+    return baseForKpi
+      .filter(e => bucketFilter === 'ALL' || e.bucket === bucketFilter)
+      .sort((a, b) => {
+        if (prio[a.bucket] !== prio[b.bucket]) return prio[a.bucket] - prio[b.bucket];
+        return String(b.docDate || '').localeCompare(String(a.docDate || ''));
+      });
+  }, [baseForKpi, bucketFilter]);
+
+  const sumGross = (arr) => arr.reduce((s, x) => s + Number(x.grossAmount || 0), 0);
+
+  const openPaymentDetail = (exp) => {
+    setActivePayExpId(exp.id);
+    setPayAmountInput(Number(exp.netPayable || exp.grossAmount || 0));
+    setPayDateInput(new Date().toISOString().slice(0, 10));
+    setUploadedSlipFile(null);
+
+    const exactSlip = driveSlipDocs.find(d => Math.abs(Number(d.amount || 0) - Number(exp.netPayable || 0)) < 1);
+    if (exactSlip) {
+      setPaySlipMode('drive');
+      setSelectedDriveDocId(exactSlip.id);
+    } else if (driveSlipDocs.length > 0) {
+      setPaySlipMode('drive');
+      setSelectedDriveDocId(driveSlipDocs[0].id);
+    } else {
+      setPaySlipMode('upload');
+      setSelectedDriveDocId('');
+    }
+  };
+
+  const handleSlipFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = String(reader.result || '').split(',')[1] || '';
+      setUploadedSlipFile({
+        name: file.name,
+        mimeType: file.type || 'image/jpeg',
+        base64
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleConfirmPaymentSubmit = async (exp) => {
+    if (!payDateInput) return notify(L.payDateLabel, 'warning');
+    if (Number(payAmountInput) <= 0) return notify(L.payActualAmtLabel, 'warning');
+    if (paySlipMode === 'upload' && !uploadedSlipFile) {
+      return notify(L.payUploadPrompt, 'warning');
+    }
+
+    setProcessingPay(true);
+    try {
+      await callGAS('fitProcessPaymentFromReact', {
+        mode: paySlipMode,
+        originType: exp.originType,
+        settlementId: exp.settlementId || '',
+        expenseId: exp.id,
+        driveDocId: paySlipMode === 'drive' ? selectedDriveDocId : '',
+        fileData: paySlipMode === 'upload' ? uploadedSlipFile : null,
+        paidDate: payDateInput,
+        paidAmount: Number(payAmountInput),
+        paymentMethod: payMethodInput
+      });
+
+      setExpenses(prev => prev.map(x =>
+        x.id === exp.id ? { ...x, status: 'Paid', bucket: 'SENT_PAID', paymentDate: payDateInput } : x
+      ));
+      if (exp.settlementId) {
+        setSettlements(prev => prev.map(s =>
+          s.id === exp.settlementId ? { ...s, status: 'Paid' } : s
+        ));
+      }
+      if (paySlipMode === 'drive' && selectedDriveDocId) {
+        setDocuments(prev => prev.map(d =>
+          d.id === selectedDriveDocId ? { ...d, status: 'Confirmed', expenseId: exp.id } : d
+        ));
+      }
+
+      notify(`ชำระเงินสำเร็จ (${exp.shortId}) · ฿${Number(payAmountInput).toLocaleString()}`);
+      setActivePayExpId(null);
+      refreshAllData(true);
+    } catch (err) {
+      notify(`เกิดข้อผิดพลาด: ${err.message}`, 'error');
+    } finally {
+      setProcessingPay(false);
+    }
+  };
+
+  const AdminFlowBanner = () => (
+    <div className="bg-gradient-to-r from-[#0D3A29] via-[#134D37] to-[#1A5E44] text-white rounded-xl p-3.5 shadow-sm space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-extrabold text-emerald-300 tracking-wide uppercase">
+            AI Document-to-Expense Auto-Matching
+          </span>
+          <button
+            type="button"
+            onClick={() => refreshAllData(false)}
+            disabled={loading}
+            className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-emerald-100 font-bold inline-flex items-center gap-1 disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+            <span>{loading ? L.syncing : L.syncBtn}</span>
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setActiveMenu('documents')}
+            className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'documents' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
+          >
+            <span>{L.pendingDocsNav} ({documents.filter(d => d.status === 'Pending').length})</span>
+            <ArrowRight className="w-3 h-3" />
+          </button>
+          <button
+            onClick={() => setActiveMenu('settlements')}
+            className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'settlements' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
+          >
+            <span>{L.pendingClaimsNav} ({submittedSets.length})</span>
+            <ArrowRight className="w-3 h-3" />
+          </button>
+          <button
+            onClick={() => { setActiveMenu('payments'); setActivePayExpId(null); }}
+            className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'payments' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
+          >
+            <span>{L.waitingPayNav} ({waitingPays.length})</span>
+            <ArrowRight className="w-3 h-3" />
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-11 gap-2 items-center text-xs">
+        <div className="md:col-span-3 bg-white/10 border border-white/15 rounded-lg p-2.5 flex items-start gap-2.5">
+          <span className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center font-extrabold shrink-0">1</span>
+          <div className="min-w-0">
+            <div className="text-[10px] font-extrabold text-emerald-300 uppercase">LIST DOCUMENT ({confirmedCompanyDocs.length} {L.unitSheets})</div>
+            <div className="font-bold truncate">{L.step1Title}</div>
+            <div className="text-[11px] text-emerald-100/80 truncate">{L.step1Sub}</div>
+          </div>
+        </div>
+        <div className="hidden md:flex md:col-span-1 justify-center text-emerald-300 font-black text-base">➔</div>
+        <div className="md:col-span-3 bg-emerald-400/20 border border-emerald-300/40 rounded-lg p-2.5 flex items-start gap-2.5">
+          <span className="w-6 h-6 rounded-md bg-emerald-300 text-[#0D3A29] flex items-center justify-center font-black shrink-0">2</span>
+          <div className="min-w-0">
+            <div className="text-[10px] font-extrabold text-emerald-200 uppercase">AI AUTO-MATCHING ENGINE</div>
+            <div className="font-bold truncate">{L.step2Title}</div>
+            <div className="text-[11px] text-emerald-100/80 truncate">{L.step2Sub}</div>
+          </div>
+        </div>
+        <div className="hidden md:flex md:col-span-1 justify-center text-emerald-300 font-black text-base">➔</div>
+        <div className="md:col-span-3 bg-white/10 border border-white/15 rounded-lg p-2.5 flex items-start gap-2.5">
+          <span className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center font-extrabold shrink-0">3</span>
+          <div className="min-w-0">
+            <div className="text-[10px] font-extrabold text-emerald-300 uppercase">LIST EXPENSE ({enrichedExpenses.length} {L.unitItems})</div>
+            <div className="font-bold truncate">{L.step3Title}</div>
+            <div className="text-[11px] text-emerald-100/80 truncate">{L.step3Sub}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  // 1. DOCUMENTS
+  if (activeMenu === 'documents') {
+    const pendingList = documents.filter(d => d.status === 'Pending');
+    const confirmedList = documents.filter(d => d.status === 'Confirmed');
+    const baseDocs = docTab === 'PENDING' ? pendingList : confirmedList;
+
+    const filteredDocs = baseDocs.filter(d => {
+      if (docTrackFilter !== 'ALL' && d.track !== docTrackFilter) return false;
+      const q = docSearch.trim().toLowerCase();
+      if (q) {
+        const hay = [d.id, d.supplier, d.description, d.fileName, d.invoiceNo, d.staffName].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const previewUrl = inspectingDoc?.fileUrl || '';
+    const driveEmbedUrl = previewUrl.includes('/file/d/')
+      ? previewUrl.replace(/\/view.*$/, '/preview')
+      : previewUrl;
+
+    return (
+      <div className="space-y-4">
+        <AdminFlowBanner />
+
+        <div className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setDocTab('PENDING')}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ${
+                docTab === 'PENDING' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              <span>{L.tabPending}</span>
+              <span className="px-2 py-0.5 rounded-full bg-black/10 text-[11px]">{pendingList.length}</span>
+            </button>
+            <button
+              onClick={() => setDocTab('CONFIRMED')}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ${
+                docTab === 'CONFIRMED' ? 'bg-[#0D3A29] text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              <span>{L.tabConfirmed}</span>
+              <span className="px-2 py-0.5 rounded-full bg-white/20 text-[11px]">{confirmedList.length}</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <select
+              value={docTrackFilter}
+              onChange={e => setDocTrackFilter(e.target.value)}
+              className="px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold"
+            >
+              <option value="ALL">{L.filterAll} ({baseDocs.length})</option>
+              <option value="COMPANY">{L.filterCompany} ({baseDocs.filter(d => d.track === 'COMPANY').length})</option>
+              <option value="STAFF">{L.filterStaff} ({baseDocs.filter(d => d.track === 'STAFF').length})</option>
+              <option value="PETTY_CASH">{L.filterPetty} ({baseDocs.filter(d => d.track === 'PETTY_CASH').length})</option>
+            </select>
+            <input
+              type="search"
+              placeholder={L.searchDocPlaceholder}
+              value={docSearch}
+              onChange={e => setDocSearch(e.target.value)}
+              className="px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white min-w-[210px]"
+            />
+          </div>
+        </div>
+
+        <DataTable
+          data={filteredDocs}
+          onRowClick={openDocInspector}
+          columns={[
+            {
+              header: L.colType,
+              nowrap: true,
+              render: d => (
+                <div className="flex items-center gap-1.5">
+                  {renderTrackBadge(d.track)}
+                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">{d.docType}</span>
+                </div>
+              )
+            },
+            {
+              header: L.colIdDate,
+              nowrap: true,
+              render: d => (
+                <div>
+                  <div className="font-bold text-slate-900">{d.id}</div>
+                  <div className="text-[11px] text-slate-400">{d.receiptDate || '—'}</div>
+                </div>
+              )
+            },
+            {
+              header: L.colPartnerApplicant,
+              render: d => (
+                <div>
+                  <div className="font-bold text-slate-900">{d.supplier || '—'}</div>
+                  <div className="text-[11px] text-slate-500 truncate max-w-[240px]">{d.description || d.fileName}</div>
+                </div>
+              )
+            },
+            {
+              header: L.colAmount,
+              align: 'right',
+              nowrap: true,
+              render: d => (
+                <span className="font-extrabold text-slate-900">
+                  {d.currency || 'THB'} {Number(d.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </span>
+              )
+            },
+            {
+              header: L.colLinkStatus,
+              nowrap: true,
+              render: d => d.expenseId
+                ? <span title={d.expenseId} className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">{L.linkedExpense}</span>
+                : d.purchaseId
+                ? <span title={d.purchaseId} className="px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 text-[11px] font-bold">{L.linkedClaim}</span>
+                : <StatusBadge status={d.status} />
+            },
+            {
+              header: L.colActions,
+              align: 'right',
+              nowrap: true,
+              render: d => (
+                <div className="flex justify-end gap-1.5" onClick={ev => ev.stopPropagation()}>
+                  {(d.track === 'COMPANY' || d.track === 'PETTY_CASH') && !d.expenseId && !d.purchaseId && (
+                    <button
+                      onClick={() => setQuickPaidTarget({ item: d, mode: 'document' })}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#0D3A29] text-white text-xs font-bold inline-flex items-center gap-1"
+                    >
+                      <Zap className="w-3 h-3 text-emerald-300" />
+                      <span>{L.closePaidBtn}</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => openDocInspector(d)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                      d.status === 'Pending'
+                        ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                        : 'border border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    {d.status === 'Pending' ? L.checkConfirmBtn : L.viewDocBtn}
+                  </button>
+                </div>
+              )
+            }
+          ]}
+        />
+
+        {inspectingDoc && docEditForm && (
+          <Modal
+            title={`${L.inspectTitle} · ${inspectingDoc.id}`}
+            onClose={() => { setInspectingDoc(null); setDocEditForm(null); }}
+            maxWidth="max-w-5xl"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 max-h-[80vh] overflow-y-auto">
+              <div className="md:col-span-6 bg-slate-50 border rounded-xl overflow-hidden min-h-[420px] flex flex-col">
+                <div className="px-3 py-2 bg-slate-100 border-b flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-slate-700 truncate">{inspectingDoc.fileName || inspectingDoc.id}</span>
+                  {inspectingDoc.fileUrl && (
+                    <a
+                      href={inspectingDoc.fileUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-emerald-700 font-bold hover:underline shrink-0"
+                    >
+                      {L.openNewTab}
+                    </a>
+                  )}
+                </div>
+                {driveEmbedUrl ? (
+                  <iframe src={driveEmbedUrl} title="Document Preview" className="w-full flex-1 min-h-[420px] border-0" />
+                ) : (
+                  <div className="flex-1 flex items-center justify-center text-xs text-slate-400">{L.noPreview}</div>
+                )}
+              </div>
+
+              <div className="md:col-span-6 space-y-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border">
+                  {renderTrackBadge(inspectingDoc.track)}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={reReadingAi}
+                      onClick={async () => {
+                        setReReadingAi(true);
+                        const res = await reExtractSlip(inspectingDoc);
+                        if (res?.ok) {
+                          setDocEditForm(prev => ({
+                            ...prev,
+                            DocType: res.docType || prev.DocType,
+                            DocDate: res.paymentDate || prev.DocDate,
+                            PartnerName: res.payeeName || prev.PartnerName,
+                            RefNo: res.refNo || prev.RefNo,
+                            Amount: res.amount > 0 ? res.amount : prev.Amount,
+                            VAT: res.vat !== undefined ? res.vat : prev.VAT,
+                            WHT: res.wht !== undefined ? res.wht : prev.WHT,
+                            ItemSummary: res.memo || prev.ItemSummary
+                          }));
+                          if (res.templateRemark) {
+                            notify(`📌 เงื่อนไขเทมเพลต: ${res.templateRemark}`, 'warning');
+                          }
+                        }
+                        setReReadingAi(false);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold inline-flex items-center gap-1 disabled:opacity-50"
+                    >
+                      <Sparkles className={`w-3.5 h-3.5 ${reReadingAi ? 'animate-spin' : ''}`} />
+                      <span>{reReadingAi ? L.reExtracting : L.reExtractBtn}</span>
+                    </button>
+                    <StatusBadge status={inspectingDoc.status} />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-600">{L.docTypeLabel}</label>
+                    <select
+                      value={docEditForm.DocType}
+                      onChange={e => setDocEditForm({ ...docEditForm, DocType: e.target.value })}
+                      className="w-full mt-1 px-3 py-2 border rounded-lg bg-white font-semibold"
+                    >
+                      <option value="RECEIPT">RECEIPT</option>
+                      <option value="TAXINV">TAXINV</option>
+                      <option value="INVOICE">INVOICE</option>
+                      <option value="QUOTATION">QUOTATION</option>
+                      <option value="PAYMENTSLIP">PAYMENTSLIP</option>
+                      <option value="PETTYCASH">PETTYCASH</option>
+                      <option value="OTHER">OTHER</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-600">{L.docDateLabel}</label>
+                    <input
+                      type="date"
+                      value={docEditForm.DocDate}
+                      onChange={e => setDocEditForm({ ...docEditForm, DocDate: e.target.value })}
+                      className="w-full mt-1 px-3 py-2 border rounded-lg bg-white font-semibold"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-600">{L.partnerLabel}</label>
+                  <input
+                    type="text"
+                    list="doc-sup-list"
+                    value={docEditForm.PartnerName}
+                    onChange={e => setDocEditForm({ ...docEditForm, PartnerName: e.target.value })}
+                    className="w-full mt-1 px-3 py-2 border rounded-lg bg-white font-semibold"
+                  />
+                  <datalist id="doc-sup-list">
+                    {suppliers.map(s => <option key={s.id} value={s.name} />)}
+                  </datalist>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-600">{L.refNoLabel}</label>
+                    <input
+                      type="text"
+                      value={docEditForm.RefNo}
+                      onChange={e => setDocEditForm({ ...docEditForm, RefNo: e.target.value })}
+                      className="w-full mt-1 px-3 py-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-600">{L.totalAmountLabel} ({docEditForm.Currency})</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={docEditForm.Amount}
+                      onChange={e => setDocEditForm({ ...docEditForm, Amount: Number(e.target.value) })}
+                      className="w-full mt-1 px-3 py-2 border rounded-lg bg-white font-extrabold text-emerald-800"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-600">VAT</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={docEditForm.VAT}
+                      onChange={e => setDocEditForm({ ...docEditForm, VAT: Number(e.target.value) })}
+                      className="w-full mt-1 px-3 py-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-600">WHT</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={docEditForm.WHT}
+                      onChange={e => setDocEditForm({ ...docEditForm, WHT: Number(e.target.value) })}
+                      className="w-full mt-1 px-3 py-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-600">{L.summaryLabel}</label>
+                  <textarea
+                    rows={2}
+                    value={docEditForm.ItemSummary}
+                    onChange={e => setDocEditForm({ ...docEditForm, ItemSummary: e.target.value })}
+                    className="w-full mt-1 px-3 py-2 border rounded-lg bg-white"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t">
+                  <button
+                    type="button"
+                    onClick={() => { setInspectingDoc(null); setDocEditForm(null); }}
+                    className="px-3.5 py-2 rounded-xl border border-slate-300 font-bold hover:bg-slate-50"
+                  >
+                    {L.cancelBtn}
+                  </button>
+
+                  <div className="flex flex-wrap gap-2">
+                    {(inspectingDoc.track === 'COMPANY' || inspectingDoc.track === 'PETTY_CASH') && !inspectingDoc.expenseId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = inspectingDoc;
+                          setInspectingDoc(null);
+                          setDocEditForm(null);
+                          setQuickPaidTarget({ item: target, mode: 'document' });
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold inline-flex items-center gap-1"
+                      >
+                        <Zap className="w-3.5 h-3.5 text-emerald-300" />
+                        <span>{L.createPaidBtn}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={confirmingDoc}
+                      onClick={handleConfirmDocument}
+                      className="px-5 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white font-extrabold inline-flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+                      <span>{confirmingDoc ? L.saving : (inspectingDoc.status === 'Pending' ? L.confirmDocBtn : L.saveChangesBtn)}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Modal>
+        )}
+
+        {quickPaidTarget && (
+          <QuickPaidExpenseModal
+            sourceItem={quickPaidTarget.item}
+            mode={quickPaidTarget.mode}
+            onClose={() => setQuickPaidTarget(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // 2. ADMIN SETTLEMENTS
+  if (activeMenu === 'settlements') {
+    return (
+      <div className="space-y-4">
+        <AdminFlowBanner />
+        <DataTable
+          data={settlements}
+          columns={[
+            { header: t.colSettlementNo, render: s => <span className="font-bold">{s.id}</span>, nowrap: true },
+            { header: t.staffSection, accessor: 'staff', nowrap: true },
+            { header: t.colSubmittedOn, accessor: 'submittedOn', nowrap: true },
+            { header: t.colTotalReimburse, align: 'right', nowrap: true, render: s => <span className="font-bold">THB {Number(s.totalAmount || 0).toFixed(2)}</span> },
+            { header: t.colStatus, nowrap: true, render: s => <StatusBadge status={s.status} /> },
+            {
+              header: t.colActions, align: 'right', nowrap: true,
+              render: s => s.status === 'Submitted' ? (
+                <button onClick={() => setViewingSet(s)} className="px-3.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold">
+                  {t.approve} →
+                </button>
+              ) : (
+                <button onClick={() => setViewingSet(s)} className="px-3 py-1 rounded-lg border text-xs font-semibold">{t.btnView}</button>
+              )
+            }
+          ]}
+        />
+        {viewingSet && (
+          <Modal title={`${t.settlements}: ${viewingSet.id}`} onClose={() => setViewingSet(null)}>
+            <div className="space-y-3 text-xs">
+              <div className="p-3 bg-slate-50 rounded-xl font-bold">{viewingSet.staff} · THB {Number(viewingSet.totalAmount || 0).toFixed(2)}</div>
+              {documents.filter(d => (viewingSet.receiptIds || []).includes(d.id)).map(d => (
+                <div key={d.id} className="p-2.5 border rounded-lg flex justify-between">
+                  <span>{d.supplier} ({d.receiptDate})</span>
+                  <span className="font-bold">THB {Number(d.amountThb || 0).toFixed(2)}</span>
+                </div>
+              ))}
+              {viewingSet.status === 'Submitted' && (
+                <div className="space-y-2 pt-2 border-t">
+                  <div className="flex gap-2">
+                    <input type="text" placeholder="..." value={returnReason} onChange={e => setReturnReason(e.target.value)} className="flex-1 px-3 py-2 border rounded-lg" />
+                    <button onClick={() => { returnSettlement(viewingSet, returnReason); setViewingSet(null); }} className="px-3 py-2 bg-rose-100 text-rose-800 rounded-lg font-bold">{t.returnBtn}</button>
+                  </div>
+                  <button onClick={() => { approveSettlement(viewingSet); setViewingSet(null); }} className="w-full py-2.5 bg-[#0F4C3A] text-white rounded-xl font-bold">
+                    ✓ {t.approve}
+                  </button>
+                </div>
+              )}
+            </div>
+          </Modal>
+        )}
+      </div>
+    );
+  }
+
+  // 2.5 ALL STAFF EXPENSES (ค่าใช้จ่ายพนักงานทั้งหมด)
+  if (activeMenu === 'all-staff-expenses') {
+    const allStaffDocs = documents.filter(d => d.track === 'STAFF');
+    const filteredStaffDocs = allStaffDocs.filter(d => {
+      if (staffExpStatusFilter !== 'ALL' && d.status !== staffExpStatusFilter) return false;
+      const q = staffExpSearch.trim().toLowerCase();
+      if (q) {
+        const hay = [d.id, d.staffName, d.supplier, d.description, d.receiptDate, d.expenseId].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const totalStaffAmt = filteredStaffDocs.reduce((s, d) => s + Number(d.amountThb || d.amount || 0), 0);
+
+    return (
+      <div className="space-y-4">
+        <AdminFlowBanner />
+
+        <div className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-extrabold text-sm text-slate-900">
+              {t.allStaffExpenses || 'ค่าใช้จ่ายพนักงานทั้งหมด'} ({filteredStaffDocs.length} {L.unitItems})
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 font-extrabold">
+              ฿ {totalStaffAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={staffExpStatusFilter}
+              onChange={e => setStaffExpStatusFilter(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold"
+            >
+              <option value="ALL">ทุกสถานะ ({allStaffDocs.length})</option>
+              <option value="Pending">Pending ({allStaffDocs.filter(d => d.status === 'Pending').length})</option>
+              <option value="Confirmed">Confirmed ({allStaffDocs.filter(d => d.status === 'Confirmed').length})</option>
+              <option value="Submitted">Submitted ({allStaffDocs.filter(d => d.status === 'Submitted').length})</option>
+              <option value="Approved">Approved ({allStaffDocs.filter(d => d.status === 'Approved').length})</option>
+            </select>
+            <input
+              type="search"
+              placeholder="🔍 ค้นหาชื่อพนักงาน, ร้านค้า, รายละเอียด..."
+              value={staffExpSearch}
+              onChange={e => setStaffExpSearch(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white min-w-[230px]"
+            />
+          </div>
+        </div>
+
+        <DataTable
+          data={filteredStaffDocs}
+          columns={[
+            { header: t.staffSection || 'พนักงาน', render: d => <span className="font-bold text-slate-900">{d.staffName || '—'}</span>, nowrap: true },
+            { header: t.colReceiptDate || 'วันที่ใบเสร็จ', accessor: 'receiptDate', nowrap: true },
+            { header: t.colSupplier || 'คู่ค้า', accessor: 'supplier' },
+            { header: t.colDescription || 'รายละเอียด', accessor: 'description' },
+            { header: t.colAmountThb || 'จำนวนเงิน (THB)', align: 'right', nowrap: true, render: d => <span className="font-extrabold">THB {Number(d.amountThb || d.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span> },
+            { header: t.colStatus || 'สถานะ', nowrap: true, render: d => <StatusBadge status={d.status} /> },
+            {
+              header: 'หลักฐาน',
+              align: 'center',
+              nowrap: true,
+              render: d => d.fileUrl ? (
+                <a href={d.fileUrl} target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1">
+                  <span>ดูไฟล์</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ) : '—'
+            }
+          ]}
+        />
+      </div>
+    );
+  }
+
+  // 3. COMPANY EXPENSES
+  if (activeMenu === 'company-expenses') {
+    const editingExp = enrichedExpenses.find(e => e.id === editingExpId);
+    const activeDoc = documents.find(d => d.id === activeDocId);
+
+    if (creatingFromDoc || creatingDirect) {
+      return (
+        <CompanyExpenseForm
+          t={t}
+          L={L}
+          sourceDoc={creatingFromDoc}
+          suppliers={suppliers}
+          templates={templates}
+          onCancel={() => { setCreatingFromDoc(null); setCreatingDirect(false); }}
+          onSave={data => {
+            saveCompanyExpense(data, creatingFromDoc);
+            setCreatingFromDoc(null);
+            setCreatingDirect(false);
+            setActiveDocId(null);
+            setShowAiInbox(false);
+          }}
+        />
+      );
+    }
+
+    if (activeDoc) {
+      const rankedExpenses = enrichedExpenses.filter(e => e.originType === 'COMPANY_DIRECT').map(exp => {
+        const firstWord = String(activeDoc.supplier || '').split(' ')[0].toLowerCase();
+        const matchSupplier = firstWord.length >= 2 && exp.supplier.toLowerCase().includes(firstWord);
+        const matchTax = Boolean(activeDoc.taxId && exp.taxId && activeDoc.taxId === exp.taxId);
+        const matchAmount = Math.abs(Number(exp.grossAmount || 0) - Number(activeDoc.amountThb || 0)) < 1;
+        return { ...exp, isExactMatch: (matchTax || matchSupplier) && matchAmount };
+      }).sort((a, b) => (b.isExactMatch ? 1 : 0) - (a.isExactMatch ? 1 : 0));
+
+      const hasExactMatch = rankedExpenses.some(e => e.isExactMatch);
+
+      return (
+        <div className="space-y-4">
+          <div className="bg-white p-4 rounded-xl border flex flex-wrap items-center justify-between gap-2">
+            <button onClick={() => setActiveDocId(null)} className="px-3 py-1.5 rounded-lg border text-xs font-semibold">← {t.companyExpenses}</button>
+            <div className="flex items-center gap-2">
+              <span className="font-bold font-mono">{activeDoc.id}</span>
+              <StatusBadge status={activeDoc.status} />
+              <button
+                type="button"
+                onClick={() => setQuickPaidTarget({ item: activeDoc, mode: 'document' })}
+                className="px-3.5 py-1.5 rounded-lg bg-[#0D3A29] hover:bg-[#14523B] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+              >
+                <Zap className="w-3.5 h-3.5 text-emerald-300" />
+                <span>{L.createPaidBtn}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 bg-white rounded-xl border p-5 space-y-3 h-fit">
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-sm">AI Drive ({activeDoc.docType})</span>
+                <span className="text-xs px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full font-bold">Confirmed</span>
+              </div>
+              <div className="p-5 bg-slate-50 border-2 border-dashed rounded-xl space-y-2 text-xs">
+                <div className="font-bold text-base text-slate-900">{activeDoc.supplier || '—'}</div>
+                <div className="text-slate-500">{activeDoc.invoiceNo || activeDoc.id} · {activeDoc.receiptDate || '—'}</div>
+                <div className="p-2.5 bg-white rounded border text-slate-700">{activeDoc.description || '—'}</div>
+                <div className="font-bold text-emerald-700 text-lg pt-2 border-t flex justify-between">
+                  <span>{t.colNetAmount}</span>
+                  <span>THB {Number(activeDoc.amountThb || 0).toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 bg-white rounded-xl border p-5 space-y-4">
+              <div className="text-sm font-bold text-slate-900">Many-to-One (∞:1) Matching & Quick Close</div>
+
+              <div className={`p-4 rounded-xl border-2 space-y-3 ${hasExactMatch ? 'border-emerald-500 bg-emerald-50/30' : 'border-slate-200'}`}>
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
+                    <Link2 className="w-4 h-4 text-emerald-700" />
+                    <span>1. TD_Expense Matching</span>
+                  </span>
+                  {hasExactMatch && <span className="px-2 py-0.5 bg-emerald-600 text-white text-[10px] font-bold rounded-full">100% Match</span>}
+                </div>
+                <div className="space-y-2 max-h-48 overflow-y-auto">
+                  {rankedExpenses.map(exp => (
+                    <div key={exp.id} className="p-3 bg-white border rounded-lg flex justify-between items-center text-xs">
+                      <div>
+                        <div className="font-bold">{exp.title}</div>
+                        <div className="text-slate-500">{exp.shortId} · {exp.supplier} · THB {Number(exp.grossAmount || 0).toFixed(2)}</div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          linkDocToExpense(activeDoc, exp);
+                          setActiveDocId(null);
+                          setShowAiInbox(false);
+                        }}
+                        className="px-3 py-1.5 bg-[#0F4C3A] hover:bg-[#14634C] text-white rounded-lg font-bold shrink-0"
+                      >
+                        Link →
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border-2 border-slate-200 flex items-center justify-between gap-3">
+                <div className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
+                  <PlusCircle className="w-4 h-4" />
+                  <span>2. {L.createCeBtn}</span>
+                </div>
+                <button onClick={() => setCreatingFromDoc(activeDoc)} className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold shrink-0">
+                  {t.addExpenseDirectBtn} →
+                </button>
+              </div>
+
+              <div className="p-4 rounded-xl border-2 border-emerald-600 bg-emerald-50/70 flex flex-wrap items-center justify-between gap-3">
+                <div className="font-bold text-xs text-emerald-950 flex items-center gap-1.5">
+                  <Zap className="w-4 h-4 text-emerald-700" />
+                  <span>3. {L.createPaidBtn}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQuickPaidTarget({ item: activeDoc, mode: 'document' })}
+                  className="px-4 py-2.5 bg-[#0D3A29] hover:bg-[#15523B] text-white rounded-lg text-xs font-bold shrink-0 shadow-sm"
+                >
+                  ⚡ {L.createPaidBtn}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {quickPaidTarget && (
+            <QuickPaidExpenseModal
+              sourceItem={quickPaidTarget.item}
+              mode={quickPaidTarget.mode}
+              onClose={() => {
+                setQuickPaidTarget(null);
+                setActiveDocId(null);
+                setShowAiInbox(false);
+              }}
+            />
+          )}
+        </div>
+      );
+    }
+
+    if (editingExp) {
+      const attachedDocs = documents.filter(
+        d => (editingExp.relatedDocIds || []).includes(d.id) || d.expenseId === editingExp.id
+      );
+
+      const candidateDocs = unmatchedCompanyDocs
+        .map(doc => {
+          const firstWord = String(doc.supplier || '').split(' ')[0].toLowerCase();
+          const matchSupplier = firstWord.length >= 2 && String(editingExp.supplier || '').toLowerCase().includes(firstWord);
+          const matchTax = Boolean(doc.taxId && editingExp.taxId && doc.taxId === editingExp.taxId);
+          const matchAmount = Math.abs(Number(doc.amountThb || doc.amount || 0) - Number(editingExp.grossAmount || 0)) < 1;
+          return { ...doc, isRecommended: (matchTax || matchSupplier) && matchAmount };
+        })
+        .sort((a, b) => (b.isRecommended ? 1 : 0) - (a.isRecommended ? 1 : 0));
+
+      return (
+        <div className="space-y-4 max-w-5xl mx-auto">
+          <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setEditingExpId(null)}
+                className="px-3.5 py-1.5 border border-slate-300 rounded-lg text-xs font-bold hover:bg-slate-50"
+              >
+                ← {L.backToListBtn}
+              </button>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-extrabold text-base text-[#0D3A29]">{editingExp.shortId}</span>
+                  <span className="text-slate-400">·</span>
+                  <span className="font-bold text-slate-900">{editingExp.supplier}</span>
+                </div>
+                <div className="text-xs text-slate-500">{editingExp.docDate || '—'} · {editingExp.category}</div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <StatusBadge status={editingExp.status} />
+              {editingExp.originType === 'COMPANY_DIRECT' && editingExp.status !== 'Paid' && (
+                <button
+                  onClick={() => {
+                    const target = editingExp;
+                    setEditingExpId(null);
+                    setActiveMenu('payments');
+                    openPaymentDetail(target);
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{L.sendPayBtn}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-5 bg-white p-5 rounded-xl border border-slate-200 space-y-4 h-fit">
+              <div className="font-extrabold text-sm text-slate-900 border-b pb-2.5">
+                ข้อมูลรายการค่าใช้จ่าย (Expense Details)
+              </div>
+
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="font-bold text-slate-600">{t.colExpenseTitle}</label>
+                  <input
+                    type="text"
+                    value={editingExp.title}
+                    onChange={e => setExpenses(prev => prev.map(x => x.id === editingExp.id ? { ...x, title: e.target.value } : x))}
+                    className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-600">{t.colNetAmount} (THB)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={editingExp.grossAmount}
+                      onChange={e => {
+                        const g = Number(e.target.value);
+                        setExpenses(prev => prev.map(x => x.id === editingExp.id ? { ...x, grossAmount: g, netPayable: g - (x.whtAmount || 0) } : x));
+                      }}
+                      className="w-full mt-1 px-3 py-2 border rounded-lg font-extrabold text-emerald-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-600">WHT (THB)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={editingExp.whtAmount || 0}
+                      readOnly
+                      className="w-full mt-1 px-3 py-2 border rounded-lg bg-slate-50 text-slate-600"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-50 border flex justify-between items-center">
+                  <span className="font-bold text-slate-600">{t.colNetPayable}:</span>
+                  <span className="text-base font-black text-[#0D3A29]">
+                    ฿ {Number(editingExp.netPayable || editingExp.grossAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                onClick={() => { setEditingExpId(null); notify('บันทึกการแก้ไขแล้ว'); }}
+                className="w-full py-2.5 bg-[#0F4C3A] hover:bg-[#15604A] text-white rounded-xl text-xs font-bold"
+              >
+                ✓ {L.saveChangesBtn}
+              </button>
+            </div>
+
+            <div className="lg:col-span-7 space-y-4">
+              <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between border-b pb-2.5">
+                  <span className="font-extrabold text-sm text-slate-900">
+                    📎 ชุดเอกสารที่จับคู่แล้ว ({editingExp.bundleCount} {L.unitSheets})
+                  </span>
+                  {editingExp.bundleCount > 0 && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                      {L.aiMatchedNote}
+                    </span>
+                  )}
+                </div>
+
+                {editingExp.bundleBadges.length === 0 && attachedDocs.length === 0 ? (
+                  <div className="p-6 rounded-xl bg-amber-50/70 border border-amber-200 text-center text-xs text-amber-900 space-y-1">
+                    <div className="font-bold">{L.noBundleNote}</div>
+                    <div>เลือกเอกสารจากรายการด้านล่างเพื่อจับคู่เข้าชุดนี้ได้เลย</div>
+                  </div>
+                ) : editingExp.originType === 'STAFF_REIMBURSEMENT' && attachedDocs.length > 0 ? (
+                  <div className="space-y-2 text-xs max-h-96 overflow-y-auto pr-1">
+                    {attachedDocs.map((doc, idx) => (
+                      <div key={doc.id || idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
+                              #{idx + 1} {doc.docType || 'REC'}
+                            </span>
+                            <span className="font-bold text-slate-900 truncate">
+                              {doc.supplier || doc.description || doc.fileName}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-1">
+                            {doc.id} · วันที่ {doc.receiptDate || '—'} · ยอด ฿{Number(doc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                          </div>
+                        </div>
+                        {doc.fileUrl && (
+                          <a
+                            href={doc.fileUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-emerald-800 font-bold inline-flex items-center gap-1 shrink-0"
+                          >
+                            <span>เปิดไฟล์</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-2 text-xs">
+                    {editingExp.bundleBadges.map((b, idx) => {
+                      const fullDoc = attachedDocs.find(d => d.id === b.label || d.fileUrl === b.url);
+                      return (
+                        <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-0.5 rounded border text-[10px] font-extrabold ${BADGE_COLORS[b.code] || 'bg-slate-100 text-slate-700'}`}>
+                                {b.source === 'AI' ? `🤖 ${b.code}` : b.code}
+                              </span>
+                              <span className="font-bold text-slate-900 truncate">
+                                {fullDoc ? `${fullDoc.supplier || fullDoc.fileName} (${fullDoc.id})` : b.label}
+                              </span>
+                            </div>
+                            {fullDoc && (
+                              <div className="text-[11px] text-slate-500 mt-1">
+                                วันที่ {fullDoc.receiptDate || '—'} · ยอด ฿{Number(fullDoc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                              </div>
+                            )}
+                          </div>
+                          {b.url && (
+                            <a
+                              href={b.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-emerald-800 font-bold inline-flex items-center gap-1 shrink-0"
+                            >
+                              <span>เปิดไฟล์</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {editingExp.originType === 'COMPANY_DIRECT' && (
+                <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between border-b pb-2.5">
+                    <span className="font-extrabold text-sm text-slate-900 flex items-center gap-1.5">
+                      <Link2 className="w-4 h-4 text-emerald-700" />
+                      <span>จับคู่เอกสารเพิ่มจาก List Document ({candidateDocs.length} {L.unitSheets})</span>
+                    </span>
+                  </div>
+
+                  {candidateDocs.length === 0 ? (
+                    <div className="text-xs text-slate-400 py-4 text-center">
+                      ไม่มีเอกสารบริษัทที่รอจับคู่ในขณะนี้
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-64 overflow-y-auto text-xs">
+                      {candidateDocs.map(doc => (
+                        <div
+                          key={doc.id}
+                          className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
+                            doc.isRecommended ? 'border-emerald-400 bg-emerald-50/40' : 'border-slate-200'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {renderTrackBadge(doc.track)}
+                              <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-bold">{doc.docType}</span>
+                              <span className="font-bold text-slate-900 truncate">{doc.supplier || doc.fileName}</span>
+                              {doc.isRecommended && (
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">แนะนำ (ยอด/คู่ค้าตรง)</span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              {doc.id} · {doc.receiptDate || '—'} · ฿{Number(doc.amountThb || doc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {doc.fileUrl && (
+                              <a
+                                href={doc.fileUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold"
+                              >
+                                ดูไฟล์
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => linkDocToExpense(doc, editingExp)}
+                              className="px-3 py-1.5 rounded-lg bg-[#0F4C3A] hover:bg-[#14634C] text-white font-bold"
+                            >
+                              + จับคู่เข้าชุด
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const renderExpenseRow = (e) => {
+      const isIncomplete = e.bucket === 'INCOMPLETE';
+      return (
+        <tr
+          key={e.id}
+          onClick={() => setEditingExpId(e.id)}
+          className={`transition cursor-pointer ${isIncomplete ? 'bg-amber-50/40 hover:bg-amber-50/80' : 'hover:bg-slate-50'}`}
+        >
+          <td className="py-3 px-3 text-center" onClick={ev => ev.stopPropagation()}>
+            <input
+              type="checkbox"
+              checked={selectedExpIds.includes(e.id)}
+              onChange={ev => setSelectedExpIds(ev.target.checked ? [...selectedExpIds, e.id] : selectedExpIds.filter(x => x !== e.id))}
+            />
+          </td>
+          <td className="py-3 px-3 whitespace-nowrap">
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${e.originType === 'COMPANY_DIRECT' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-purple-50 text-purple-700 border-purple-200'}`}>
+              {e.originType === 'COMPANY_DIRECT' ? L.pillCompany : L.pillStaff}
+            </span>
+          </td>
+          <td className="py-3 px-3 whitespace-nowrap" title={e.id}>
+            <div className="font-extrabold font-mono text-[#0D3A29] text-xs">{e.shortId}</div>
+            <div className="text-[11px] text-slate-500 font-mono mt-0.5">{e.docDate || '—'}</div>
+          </td>
+          <td className="py-3 px-3 max-w-[220px]">
+            <div className="font-bold text-slate-900 truncate" title={e.supplier}>{e.supplier}</div>
+            <div className="text-[11px] text-slate-500 truncate mt-0.5" title={e.title}>{e.title}</div>
+          </td>
+          <td className="py-3 px-3">
+            {e.bundleBadges.length > 0 ? (
+              <div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {e.bundleBadges.map((b, bIdx) => (
+                    <React.Fragment key={bIdx}>
+                      {bIdx > 0 && <span className="text-slate-400 font-bold text-[10px]">+</span>}
+                      <span
+                        title={b.label || b.code}
+                        onClick={ev => {
+                          if (b.url) { ev.stopPropagation(); window.open(b.url, '_blank'); }
+                        }}
+                        className={`px-2 py-0.5 rounded border text-[10px] font-extrabold ${BADGE_COLORS[b.code] || 'bg-slate-100 text-slate-700 border-slate-300'} ${b.url ? 'cursor-pointer hover:brightness-95' : ''}`}
+                      >
+                        {b.source === 'AI' ? `🤖 ${b.code}` : b.code}
+                      </span>
+                    </React.Fragment>
+                  ))}
+                </div>
+                <div className="text-[10.5px] font-bold text-emerald-700 mt-1">
+                  {L.aiMatchedNote} ({e.bundleCount} {L.unitSheets})
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div className="text-[11px] text-slate-400">{L.noBundleNote}</div>
+                <div className="text-[10.5px] font-bold text-amber-700 mt-0.5">
+                  {L.waitDocNote}
+                </div>
+              </div>
+            )}
+          </td>
+          <td className="py-3 px-3 text-xs text-slate-600 whitespace-nowrap">{e.category || '—'}</td>
+          <td className="py-3 px-3 text-right font-extrabold text-slate-900 whitespace-nowrap">
+            ฿ {Number(e.grossAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </td>
+          <td className="py-3 px-3 whitespace-nowrap">
+            {e.status === 'Paid' ? (
+              <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-bold">✓ Paid</span>
+            ) : e.status === 'Waiting Payment' ? (
+              <span className="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-bold">Waiting Payment</span>
+            ) : isIncomplete ? (
+              <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold">{L.statusWaitDoc}</span>
+            ) : (
+              <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-bold">Confirmed</span>
+            )}
+          </td>
+          <td className="py-3 px-3 text-right whitespace-nowrap" onClick={ev => ev.stopPropagation()}>
+            {e.originType === 'COMPANY_DIRECT' && e.bucket === 'CONFIRMED' ? (
+              <button
+                onClick={() => { setActiveMenu('payments'); openPaymentDetail(e); }}
+                className="px-3 py-1.5 rounded-lg bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-bold inline-flex items-center gap-1 shadow-sm"
+              >
+                <Send className="w-3 h-3" />
+                <span>{L.sendPayBtn}</span>
+              </button>
+            ) : isIncomplete ? (
+              <button
+                onClick={() => setEditingExpId(e.id)}
+                className="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold"
+              >
+                {L.checkBtn}
+              </button>
+            ) : (
+              <button
+                onClick={() => setEditingExpId(e.id)}
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold"
+              >
+                {L.detailBtn}
+              </button>
+            )}
+          </td>
+        </tr>
+      );
+    };
+
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl font-extrabold text-slate-900">{L.ceHeader}</h1>
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
+                🤖 AI Document-to-Expense Auto-Matching
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">{L.ceSub}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAiInbox(!showAiInbox)}
+              className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-extrabold inline-flex items-center gap-1.5"
+            >
+              <Inbox className="w-3.5 h-3.5" />
+              <span>{L.unmatchedBtn} ({unmatchedCompanyDocs.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCompanyTab(companyTab === 'TEMPLATES' ? 'EXPENSES' : 'TEMPLATES')}
+              className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold"
+            >
+              📋 {companyTab === 'TEMPLATES' ? `${L.backToListBtn} (${enrichedExpenses.length})` : `${L.stdTplBtn} (${templates.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setCreatingFromDoc(null); setCreatingDirect(true); }}
+              className="px-4 py-2.5 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm"
+            >
+              <PlusCircle className="w-4 h-4 text-emerald-300" />
+              <span>{L.createCeBtn}</span>
+            </button>
+          </div>
+        </div>
+
+        <AdminFlowBanner />
+
+        {showAiInbox && (
+          <div className="rounded-xl border-2 border-amber-400 bg-amber-50/50 p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="font-bold text-sm text-amber-950">
+                📥 {L.unmatchedBtn} ({unmatchedCompanyDocs.length} {L.unitSheets})
+              </div>
+              <button onClick={() => setShowAiInbox(false)} className="px-2.5 py-1 rounded-lg bg-white border text-xs font-bold">✕</button>
+            </div>
+            {unmatchedCompanyDocs.map(doc => (
+              <div key={doc.id} className="p-3 bg-white rounded-xl border border-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    {renderTrackBadge(doc.track)}
+                    <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px]">{doc.docType}</span>
+                    <span className="font-bold text-sm text-slate-900">{doc.supplier || '—'}</span>
+                    <span className="text-slate-400">({doc.receiptDate || '—'})</span>
+                  </div>
+                  <div className="text-slate-600">{doc.description || '—'} · <span className="font-mono">{doc.fileName}</span></div>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-extrabold text-base text-slate-900 mr-2">฿ {Number(doc.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQuickPaidTarget({ item: doc, mode: 'document' })}
+                    className="px-3 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#14523B] text-white font-bold shadow-sm inline-flex items-center gap-1"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-emerald-300" />
+                    <span>{L.closePaidBtn}</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveDocId(doc.id)}
+                    className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold shadow-sm"
+                  >
+                    {t.aiInboxMatchBtn}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {companyTab === 'EXPENSES' ? (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div
+                onClick={() => setBucketFilter('ALL')}
+                className={`p-4 rounded-xl bg-white cursor-pointer transition border ${bucketFilter === 'ALL' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-slate-200 hover:shadow-sm'}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-slate-700">{L.kpiAllTitle}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">All Expenses</span>
+                </div>
+                <div className="flex items-baseline justify-between mt-2.5">
+                  <span className="text-2xl font-black text-slate-900">{baseForKpi.length}</span>
+                  <span className="text-sm font-extrabold text-[#0D3A29]">฿ {sumGross(baseForKpi).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                </div>
+                <div className="text-[11px] text-slate-400 mt-1">{L.kpiAllFoot}</div>
+              </div>
+
+              <div
+                onClick={() => setBucketFilter(bucketFilter === 'CONFIRMED' ? 'ALL' : 'CONFIRMED')}
+                className={`p-4 rounded-xl bg-[#F6FCF8] cursor-pointer transition border ${bucketFilter === 'CONFIRMED' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-emerald-200 hover:shadow-sm'}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-emerald-800">{L.kpiReadyTitle}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">{L.kpiReadyTag}</span>
+                </div>
+                <div className="flex items-baseline justify-between mt-2.5">
+                  <span className="text-2xl font-black text-emerald-700">{readyList.length}</span>
+                  <span className="text-sm font-extrabold text-emerald-800">฿ {sumGross(readyList).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                </div>
+                <div className="text-[11px] text-emerald-700/70 mt-1">{L.kpiReadyFoot}</div>
+              </div>
+
+              <div
+                onClick={() => setBucketFilter(bucketFilter === 'INCOMPLETE' ? 'ALL' : 'INCOMPLETE')}
+                className={`p-4 rounded-xl bg-[#FFFDF8] cursor-pointer transition border ${bucketFilter === 'INCOMPLETE' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-amber-200 hover:shadow-sm'}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-amber-900">{L.kpiIncTitle}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">{L.kpiIncTag}</span>
+                </div>
+                <div className="flex items-baseline justify-between mt-2.5">
+                  <span className="text-2xl font-black text-amber-600">{incompleteList.length}</span>
+                  <span className="text-sm font-extrabold text-amber-900">฿ {sumGross(incompleteList).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                </div>
+                <div className="text-[11px] text-amber-800/70 mt-1">{L.kpiIncFoot}</div>
+              </div>
+
+              <div
+                onClick={() => setBucketFilter(bucketFilter === 'SENT_PAID' ? 'ALL' : 'SENT_PAID')}
+                className={`p-4 rounded-xl bg-[#F8F6FF] cursor-pointer transition border ${bucketFilter === 'SENT_PAID' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-purple-200 hover:shadow-sm'}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-purple-900">{L.kpiPaidTitle}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold">Payments</span>
+                </div>
+                <div className="flex items-baseline justify-between mt-2.5">
+                  <span className="text-2xl font-black text-purple-700">{sentPaidList.length}</span>
+                  <span className="text-sm font-extrabold text-purple-900">฿ {sumGross(sentPaidList).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                </div>
+                <div className="text-[11px] text-purple-800/70 mt-1">{L.kpiPaidFoot}</div>
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  onClick={() => setTypeFilter('ALL')}
+                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'ALL' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                >
+                  {L.pillAll} ({enrichedExpenses.length})
+                </button>
+                <button
+                  onClick={() => setTypeFilter('COMPANY_DIRECT')}
+                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'COMPANY_DIRECT' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                >
+                  {L.pillCompany} ({enrichedExpenses.filter(e => e.originType === 'COMPANY_DIRECT').length})
+                </button>
+                <button
+                  onClick={() => setTypeFilter('STAFF_REIMBURSEMENT')}
+                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'STAFF_REIMBURSEMENT' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                >
+                  {L.pillStaff} ({enrichedExpenses.filter(e => e.originType === 'STAFF_REIMBURSEMENT').length})
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="search"
+                  placeholder={L.searchExpPlaceholder}
+                  value={expSearch}
+                  onChange={e => setExpSearch(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white min-w-[210px]"
+                />
+                <input
+                  type="month"
+                  value={expMonth}
+                  onChange={e => setExpMonth(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
+                />
+                {expMonth && (
+                  <button onClick={() => setExpMonth('')} className="px-2.5 py-1.5 rounded-lg border bg-slate-100 font-semibold">{L.allMonths}</button>
+                )}
+                <label className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer font-semibold">
+                  <input type="checkbox" checked={groupByStatus} onChange={e => setGroupByStatus(e.target.checked)} />
+                  <span>{L.groupByStatus}</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-extrabold text-slate-800">{L.listExpHeader} · {filteredExpenses.length} {L.unitItems})</span>
+                <span className="text-slate-500 text-[11px]">{L.listExpTip}</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-[#DCE6D8] text-slate-800 uppercase text-[10.5px] font-extrabold border-b border-slate-300">
+                    <tr>
+                      <th className="py-2.5 px-3 text-center w-9">
+                        <input
+                          type="checkbox"
+                          checked={filteredExpenses.length > 0 && filteredExpenses.every(e => selectedExpIds.includes(e.id))}
+                          onChange={ev => setSelectedExpIds(ev.target.checked ? filteredExpenses.map(e => e.id) : [])}
+                        />
+                      </th>
+                      <th className="py-2.5 px-3">{L.colType}</th>
+                      <th className="py-2.5 px-3">{L.colIdDate}</th>
+                      <th className="py-2.5 px-3">{L.colPayee}</th>
+                      <th className="py-2.5 px-3">{L.colBundle}</th>
+                      <th className="py-2.5 px-3">{L.colCategory}</th>
+                      <th className="py-2.5 px-3 text-right">{L.colAmount}</th>
+                      <th className="py-2.5 px-3">{L.colStatus}</th>
+                      <th className="py-2.5 px-3 text-right">{L.colActions}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredExpenses.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="py-10 text-center text-slate-400">—</td>
+                      </tr>
+                    ) : !groupByStatus ? (
+                      filteredExpenses.map(renderExpenseRow)
+                    ) : (
+                      [
+                        { key: 'CONFIRMED', label: L.kpiReadyTitle },
+                        { key: 'INCOMPLETE', label: L.kpiIncTitle },
+                        { key: 'SENT_PAID', label: L.kpiPaidTitle }
+                      ].map(grp => {
+                        const items = filteredExpenses.filter(x => x.bucket === grp.key);
+                        if (!items.length) return null;
+                        return (
+                          <React.Fragment key={grp.key}>
+                            <tr className="bg-emerald-50/80 border-y border-emerald-200">
+                              <td colSpan={9} className="py-2 px-4 font-extrabold text-[#0D3A29]">
+                                <div className="flex justify-between">
+                                  <span>{grp.label} ({items.length} {L.unitItems})</span>
+                                  <span>฿ {sumGross(items).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                                </div>
+                              </td>
+                            </tr>
+                            {items.map(renderExpenseRow)}
+                          </React.Fragment>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        ) : (
+          <DataTable
+            data={(templates || []).filter(tpl => String(tpl.title || tpl.Title || '').trim() !== '')}
+            columns={[
+              { header: 'ID', accessor: 'id', nowrap: true },
+              { header: t.colExpenseTitle, render: tpl => <span className="font-bold">{tpl.title}</span> },
+              { header: t.colSupplier, accessor: 'supplier' },
+              { header: t.colCategory, accessor: 'accountCode', nowrap: true },
+              { header: 'Dept', accessor: 'department', nowrap: true },
+              { header: L.colAmount, align: 'right', nowrap: true, render: tpl => <span className="font-bold">฿ {Number(tpl.defaultAmount || 0).toFixed(2)}</span> }
+            ]}
+          />
+        )}
+
+        {quickPaidTarget && (
+          <QuickPaidExpenseModal
+            sourceItem={quickPaidTarget.item}
+            mode={quickPaidTarget.mode}
+            onClose={() => setQuickPaidTarget(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // 4. PAYMENTS
+  if (activeMenu === 'payments') {
+    const activePayExp = enrichedExpenses.find(e => e.id === activePayExpId);
+
+    if (activePayExp) {
+      const selectedDriveDoc = driveSlipDocs.find(d => d.id === selectedDriveDocId);
+      const isExactAmount = Math.abs(Number(payAmountInput || 0) - Number(activePayExp.netPayable || activePayExp.grossAmount || 0)) < 0.01;
+
+      return (
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 max-w-4xl">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+            <button onClick={() => setActivePayExpId(null)} className="px-3.5 py-1.5 border border-slate-300 rounded-xl text-xs font-bold hover:bg-slate-50">
+              ← {t.payments}
+            </button>
+            <StatusBadge status={activePayExp.status} />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+            <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/80 space-y-3">
+              <div className="font-extrabold text-slate-500 uppercase tracking-wider text-[11px]">{L.paySec1Title}</div>
+              <div>
+                <span className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] ${activePayExp.originType === 'STAFF_REIMBURSEMENT' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}`}>
+                  {activePayExp.originType === 'STAFF_REIMBURSEMENT' ? L.pillStaff : L.pillCompany}
+                </span>
+                <div className="font-extrabold text-base text-slate-900 mt-2">{activePayExp.title}</div>
+                <div className="text-slate-500 font-mono text-[11px] mt-0.5">{activePayExp.settlementId || activePayExp.shortId}</div>
+              </div>
+
+              <div className="space-y-1.5 pt-2 border-t border-slate-200">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">{t.colPayee}:</span>
+                  <strong className="text-slate-900">{activePayExp.supplier}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">{L.colAmount}:</span>
+                  <span>THB {Number(activePayExp.grossAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">WHT:</span>
+                  <span>- THB {Number(activePayExp.whtAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-300 flex justify-between items-baseline">
+                <span className="font-bold text-slate-700">{t.colNetPayable}:</span>
+                <span className="text-xl font-black text-[#0D3A29]">
+                  THB {Number(activePayExp.netPayable || activePayExp.grossAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-5 rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/25 space-y-3.5">
+              <div className="font-extrabold text-emerald-900 uppercase tracking-wider text-[11px]">{L.paySec2Title}</div>
+
+              {activePayExp.status === 'Paid' ? (
+                <div className="p-4 rounded-xl bg-emerald-100/80 border border-emerald-300 text-emerald-950 font-bold">
+                  ✓ {t.paid} ({activePayExp.paymentDate || '—'})
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-3 gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setPaySlipMode('drive')}
+                      className={`py-2 px-2 rounded-lg text-[11px] font-bold flex flex-col items-center gap-1 transition ${
+                        paySlipMode === 'drive' ? 'bg-[#0D3A29] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <FileCheck2 className="w-3.5 h-3.5" />
+                      <span className="truncate w-full text-center">{L.payModeDrive}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaySlipMode('upload')}
+                      className={`py-2 px-2 rounded-lg text-[11px] font-bold flex flex-col items-center gap-1 transition ${
+                        paySlipMode === 'upload' ? 'bg-[#0D3A29] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span className="truncate w-full text-center">{L.payModeUpload}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaySlipMode('direct')}
+                      className={`py-2 px-2 rounded-lg text-[11px] font-bold flex flex-col items-center gap-1 transition ${
+                        paySlipMode === 'direct' ? 'bg-[#0D3A29] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span className="truncate w-full text-center">{L.payModeDirect}</span>
+                    </button>
+                  </div>
+
+                  {paySlipMode === 'drive' && (
+                    <div className="space-y-2.5">
+                      <label className="font-bold text-slate-700 block">{L.paySelectSlipLabel}</label>
+                      {driveSlipDocs.length === 0 ? (
+                        <div className="p-3.5 rounded-xl bg-white border border-amber-200 text-amber-800 text-center">
+                          {L.payNoSlipInDrive}
+                        </div>
+                      ) : (
+                        <>
+                          <select
+                            value={selectedDriveDocId}
+                            onChange={e => {
+                              setSelectedDriveDocId(e.target.value);
+                              const found = driveSlipDocs.find(x => x.id === e.target.value);
+                              if (found && found.amount > 0) setPayAmountInput(found.amount);
+                              if (found && found.receiptDate) setPayDateInput(found.receiptDate);
+                            }}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
+                          >
+                            {driveSlipDocs.map(d => (
+                              <option key={d.id} value={d.id}>
+                                {d.fileName || d.id} · {d.supplier || '—'} (฿{Number(d.amount || 0).toLocaleString()})
+                              </option>
+                            ))}
+                          </select>
+
+                          {selectedDriveDoc && (
+                            <div className="p-3 rounded-xl bg-white border border-emerald-200 space-y-1.5">
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-slate-900 truncate">{selectedDriveDoc.supplier || selectedDriveDoc.fileName}</span>
+                                {selectedDriveDoc.fileUrl && (
+                                  <a href={selectedDriveDoc.fileUrl} target="_blank" rel="noreferrer" className="text-emerald-700 font-bold inline-flex items-center gap-0.5 hover:underline shrink-0">
+                                    <span>Drive</span>
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                )}
+                              </div>
+                              <div className="text-slate-500">
+                                {selectedDriveDoc.receiptDate || '—'} · THB {Number(selectedDriveDoc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {paySlipMode === 'upload' && (
+                    <label className="block p-4 rounded-xl border-2 border-dashed border-emerald-400 bg-white hover:bg-emerald-50/40 text-center cursor-pointer transition">
+                      <Upload className="w-6 h-6 text-emerald-700 mx-auto mb-1.5" />
+                      <div className="font-bold text-slate-800">
+                        {uploadedSlipFile ? `✓ ${uploadedSlipFile.name}` : L.payUploadPrompt}
+                      </div>
+                      <input type="file" accept="image/*,.pdf" onChange={handleSlipFileChange} className="hidden" />
+                    </label>
+                  )}
+
+                  {paySlipMode === 'direct' && (
+                    <div className="p-3.5 rounded-xl bg-white border border-slate-200 space-y-1">
+                      <div className="font-bold text-slate-900">{L.payDirectTitle}</div>
+                      <div className="text-slate-500">{L.payDirectSub}</div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
+          {activePayExp.status !== 'Paid' && (
+            <>
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div>
+                  <label className="font-bold text-slate-600">{L.payDateLabel}</label>
+                  <input
+                    type="date"
+                    value={payDateInput}
+                    onChange={e => setPayDateInput(e.target.value)}
+                    className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600">{L.payMethodLabel}</label>
+                  <select
+                    value={payMethodInput}
+                    onChange={e => setPayMethodInput(e.target.value)}
+                    className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
+                  >
+                    <option value="Bank Transfer">Bank Transfer (โอนผ่านธนาคาร)</option>
+                    <option value="Petty Cash">Petty Cash (เงินสดย่อย)</option>
+                    <option value="Cheque">Cheque (เช็ค)</option>
+                  </select>
+                </div>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label className="font-bold text-slate-600">{L.payActualAmtLabel}</label>
+                    <span className={`text-[10px] font-extrabold ${isExactAmount ? 'text-emerald-700' : 'text-amber-600'}`}>
+                      {isExactAmount ? L.payExactBadge : L.payDiffBadge}
+                    </span>
+                  </div>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={payAmountInput}
+                    onChange={e => setPayAmountInput(Number(e.target.value))}
+                    className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 bg-white font-extrabold text-emerald-900"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={processingPay}
+                onClick={() => handleConfirmPaymentSubmit(activePayExp)}
+                className="w-full py-3.5 bg-[#0F4C3A] hover:bg-[#14634C] text-white rounded-2xl text-sm font-extrabold shadow-md transition disabled:opacity-50"
+              >
+                {processingPay ? L.payProcessing : L.payConfirmBtn}
+              </button>
+            </>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-4">
+        <AdminFlowBanner />
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setPayTab('WAITING')} className={`px-4 py-2 rounded-lg text-xs font-bold ${payTab === 'WAITING' ? 'bg-slate-900 text-white' : 'bg-white border'}`}>{t.payTabWaiting} ({waitingPays.length})</button>
+          <button onClick={() => setPayTab('SLIPS')} className={`px-4 py-2 rounded-lg text-xs font-bold ${payTab === 'SLIPS' ? 'bg-slate-900 text-white' : 'bg-white border'}`}>{L.unmatchedSlipsTab} ({driveSlipDocs.length})</button>
+          <button onClick={() => setPayTab('PAID')} className={`px-4 py-2 rounded-lg text-xs font-bold ${payTab === 'PAID' ? 'bg-slate-900 text-white' : 'bg-white border'}`}>{t.payTabPaid}</button>
+        </div>
+
+        {payTab === 'SLIPS' ? (
+          <DataTable
+            data={driveSlipDocs}
+            emptyText={L.emptySlips}
+            columns={[
+              { header: 'ID', accessor: 'id', nowrap: true },
+              { header: 'Date', accessor: 'receiptDate', nowrap: true },
+              { header: t.colPayee, accessor: 'supplier' },
+              { header: t.colFileName, accessor: 'fileName' },
+              { header: L.colAmount, align: 'right', nowrap: true, render: s => <span className="font-bold">THB {Number(s.amount || 0).toFixed(2)}</span> },
+              {
+                header: t.colActions, align: 'right', nowrap: true,
+                render: s => (
+                  <button
+                    type="button"
+                    onClick={() => setQuickPaidTarget({ item: s, mode: 'document' })}
+                    className="px-3 py-1.5 bg-[#0D3A29] hover:bg-[#15523B] text-white rounded-lg text-xs font-bold inline-flex items-center gap-1"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-emerald-300" />
+                    <span>{L.createPaidBtn}</span>
+                  </button>
+                )
+              }
+            ]}
+          />
+        ) : (
+          <DataTable
+            data={enrichedExpenses.filter(e => payTab === 'PAID' ? e.status === 'Paid' : e.status === 'Waiting Payment')}
+            columns={[
+              { header: t.colRefNo, render: e => e.settlementId || e.shortId, nowrap: true },
+              { header: t.colPayee, accessor: 'supplier' },
+              { header: t.colDescription, accessor: 'title' },
+              { header: t.colNetPayable, align: 'right', nowrap: true, render: e => <span className="font-bold">THB {Number(e.netPayable || e.grossAmount || 0).toFixed(2)}</span> },
+              {
+                header: t.colSlipStatus, nowrap: true,
+                render: e => {
+                  if (e.status === 'Paid') return <StatusBadge status="Paid" />;
+                  const hasSlip = driveSlipDocs.some(s => Math.abs(Number(s.amount || 0) - Number(e.netPayable || e.grossAmount || 0)) < 1);
+                  return hasSlip
+                    ? <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">Strong Match</span>
+                    : <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs">{t.waitingPayment}</span>;
+                }
+              },
+              {
+                header: t.colActions, align: 'right', nowrap: true,
+                render: e => (
+                  <button onClick={() => openPaymentDetail(e)} className="px-3 py-1.5 bg-[#0F4C3A] text-white rounded-lg text-xs font-bold">
+                    {e.status === 'Paid' ? t.btnViewEvidence : t.btnVerifySlip}
+                  </button>
+                )
+              }
+            ]}
+          />
+        )}
+
+        {quickPaidTarget && (
+          <QuickPaidExpenseModal
+            sourceItem={quickPaidTarget.item}
+            mode={quickPaidTarget.mode}
+            onClose={() => setQuickPaidTarget(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // 4.5 PETTY CASH (DB_Petty_Cash -> TD_PettyCashAdmin - Easy UX & Full Visibility)
+  if (activeMenu === 'petty-cash') {
+    const pcList = Array.isArray(pettyCash) ? pettyCash : [];
+    const latestBalance = pcList.length > 0 ? Number(pcList[pcList.length - 1].balance || 0) : 0;
+
+    // เรียงเดือนจากล่าสุดไปเก่าสุด
+    const periods = Array.from(new Set(pcList.map(x => String(x.refNo || '').trim()).filter(Boolean))).sort().reverse();
+    const currentMonthRef = periods[0] || new Date().toISOString().slice(0, 7).replace('-', '');
+
+    // เลือกเดือนล่าสุดเป็นค่าเริ่มต้นอัตโนมัติ (หรือเปลี่ยนดูทุกงวดได้)
+    const activePeriod = pcPeriodFilter === 'INIT' ? currentMonthRef : pcPeriodFilter;
+
+    const periodItems = activePeriod === 'ALL'
+      ? pcList
+      : pcList.filter(x => String(x.refNo || '') === activePeriod);
+
+    const periodIn = periodItems.reduce((s, x) => s + Number(x.inAmount || 0), 0);
+    const periodOut = periodItems.reduce((s, x) => s + Number(x.outAmount || 0), 0);
+
+    const pendingPcDocs = documents.filter(d => d.track === 'PETTY_CASH' && !d.expenseId && !d.purchaseId);
+
+    const filteredPc = [...periodItems].reverse().filter(item => {
+      const q = pcSearch.trim().toLowerCase();
+      if (q) {
+        const hay = [item.seqNo, item.id, item.date, item.typeDetail, item.memo, item.refNo].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const formatPeriodLabel = (ym) => {
+      if (!ym || ym === 'ALL') return 'ทุกงวดทั้งหมด';
+      if (ym.length === 6) {
+        const y = ym.slice(0, 4);
+        const m = parseInt(ym.slice(4, 6), 10);
+        const thMonths = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        return `${thMonths[m] || m} ${y} (${ym})`;
+      }
+      return ym;
+    };
+
+    const quickTypes = [
+      { label: '🧹 ค่าแม่บ้าน', val: 'Maid - Cleaning' },
+      { label: '🛒 อุปกรณ์ออฟฟิศ', val: 'Office supplies' },
+      { label: '🚕 ค่าเดินทาง', val: 'Transportation fee' },
+      { label: '📦 ค่าส่ง DHL', val: 'DHL - Delivery fee' },
+      { label: '💸 ให้ฝ่ายขาย', val: 'Give to Selling' },
+      { label: '📝 อื่นๆ', val: 'Other' }
+    ];
+
+    const openPcModal = (mode, prefillDoc = null, presetType = '') => {
+      setPcEntryType(mode);
+      const dt = prefillDoc?.receiptDate || new Date().toISOString().slice(0, 10);
+      setPcForm({
+        date: dt,
+        amount: prefillDoc ? Number(prefillDoc.amountThb || prefillDoc.amount || 0) : '',
+        typeDetail: mode === 'IN'
+          ? 'Get money'
+          : (presetType || (prefillDoc?.category && prefillDoc.category !== 'Other' ? prefillDoc.category : 'Office supplies')),
+        refNo: dt.slice(0, 7).replace('-', ''),
+        linkFile: prefillDoc?.fileUrl || '',
+        memo: prefillDoc ? `${prefillDoc.supplier || ''} ${prefillDoc.description || ''}`.trim() : '',
+        docId: prefillDoc?.id || '',
+        docFy: prefillDoc?.fy || '',
+        docRow: prefillDoc?.row || ''
+      });
+      setPcModalOpen(true);
+    };
+
+    const handlePcSubmit = async (e) => {
+      e.preventDefault();
+      if (!pcForm.amount || Number(pcForm.amount) <= 0) {
+        notify('กรุณาระบุจำนวนเงินให้ถูกต้อง', 'warning');
+        return;
+      }
+      setSavingPc(true);
+      try {
+        await savePettyCashEntry({
+          entryType: pcEntryType,
+          date: pcForm.date,
+          amount: Number(pcForm.amount),
+          typeDetail: pcForm.typeDetail,
+          refNo: pcForm.refNo,
+          linkFile: pcForm.linkFile,
+          memo: pcForm.memo,
+          docId: pcForm.docId,
+          docFy: pcForm.docFy,
+          docRow: pcForm.docRow
+        });
+        setPcModalOpen(false);
+      } catch (err) {
+        notify(`บันทึกไม่สำเร็จ: ${err.message}`, 'error');
+      } finally {
+        setSavingPc(false);
+      }
+    };
+
+    const previewBalance = (() => {
+      const amt = Math.abs(Number(pcForm.amount) || 0);
+      return pcEntryType === 'IN' ? latestBalance + amt : latestBalance - amt;
+    })();
+
+    return (
+      <div className="space-y-4">
+        {/* Header & Primary Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl font-extrabold text-slate-900">เงินสดย่อย (Petty Cash)</h1>
+              <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold">
+                TD_PettyCashAdmin
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">จดรับ-จ่ายเงินสดย่อยและเช็กยอดเงินคงเหลือในมือได้ทันที</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openPcModal('IN')}
+              className="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5"
+            >
+              <ArrowDownCircle className="w-4 h-4 text-emerald-700" />
+              <span>+ เติมเงินสดย่อย (In)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openPcModal('OUT')}
+              className="px-4 py-2.5 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm"
+            >
+              <ArrowUpCircle className="w-4 h-4 text-emerald-300" />
+              <span>+ จดจ่ายเงินสดย่อย (Out)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 3 Clear KPI Cards (ยอดคงเหลือปัจจุบัน + รับเข้าเดือนนี้ + จ่ายออกเดือนนี้) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="p-4 rounded-xl bg-white border-2 border-[#0D3A29] shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold text-slate-700">💰 เงินสดย่อยคงเหลือในมือตอนนี้</span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">คงเหลือล่าสุด</span>
+            </div>
+            <div className="text-2xl font-black text-[#0D3A29] mt-2">
+              ฿ {latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+            <div className="text-[11px] text-slate-500 mt-1">ยอดเงินจริงที่เหลืออยู่ (จากแถวล่าสุดในชีต)</div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-[#F6FCF8] border border-emerald-200">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold text-emerald-800">📥 เติมเงินเข้า ({formatPeriodLabel(activePeriod)})</span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">In</span>
+            </div>
+            <div className="text-2xl font-black text-emerald-700 mt-2">
+              + ฿ {periodIn.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+            <div className="text-[11px] text-emerald-700/80 mt-1">ยอดเบิกเติมเงินสดย่อยในช่วงที่เลือก</div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-[#FFFDF8] border border-amber-200">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold text-amber-900">📤 จ่ายออกไป ({formatPeriodLabel(activePeriod)})</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Out</span>
+            </div>
+            <div className="text-2xl font-black text-amber-700 mt-2">
+              - ฿ {periodOut.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+            <div className="text-[11px] text-amber-800/80 mt-1">รวมจ่าย {periodItems.filter(x => x.outAmount > 0).length} รายการในช่วงที่เลือก</div>
+          </div>
+        </div>
+
+        {/* 1-Click Quick Record Bar */}
+        <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-extrabold text-slate-700 mr-1">⚡ บันทึกด่วน:</span>
+          {quickTypes.map(qt => (
+            <button
+              key={qt.val}
+              type="button"
+              onClick={() => openPcModal('OUT', null, qt.val)}
+              className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-900 hover:border-emerald-300 border border-slate-200 font-bold text-slate-700 transition"
+            >
+              {qt.label}
+            </button>
+          ))}
+        </div>
+
+        {/* AI Inbox Petty Cash Queue */}
+        {pendingPcDocs.length > 0 && (
+          <div className="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200 space-y-2">
+            <div className="text-xs font-extrabold text-teal-950">
+              📥 บิลจากโฟลเดอร์ _INBOX_Petty_Cash ที่รอลงสมุด ({pendingPcDocs.length} ใบ)
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {pendingPcDocs.map(doc => (
+                <div key={doc.id} className="p-2.5 bg-white rounded-lg border border-teal-200 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900 truncate">{doc.supplier || doc.fileName}</div>
+                    <div className="text-[11px] text-slate-500 truncate">{doc.receiptDate || '—'} · ฿{Number(doc.amountThb || doc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openPcModal('OUT', doc)}
+                    className="px-3 py-1.5 rounded-lg bg-[#0D3A29] text-white font-bold shrink-0"
+                  >
+                    ลงสมุด →
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Month Tabs + Search Bar */}
+        <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {periods.slice(0, 4).map(p => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPcPeriodFilter(p)}
+                className={`px-3 py-1.5 rounded-lg font-extrabold transition ${
+                  activePeriod === p ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {formatPeriodLabel(p)}
+              </button>
+            ))}
+            <select
+              value={activePeriod}
+              onChange={e => setPcPeriodFilter(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-700"
+            >
+              <option value="ALL">ดูทั้งหมด ({pcList.length})</option>
+              {periods.map(p => (
+                <option key={p} value={p}>{formatPeriodLabel(p)}</option>
+              ))}
+            </select>
+          </div>
+
+          <input
+            type="search"
+            placeholder="🔍 ค้นหาประเภท, หมายเหตุ, วันที่..."
+            value={pcSearch}
+            onChange={e => setPcSearch(e.target.value)}
+            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white min-w-[220px]"
+          />
+        </div>
+
+        {/* Compact Ledger Table (Fit 100% screen width without horizontal scroll) */}
+        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+          <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs">
+            <span className="font-extrabold text-slate-800">
+              รายการเคลื่อนไหว ({formatPeriodLabel(activePeriod)} · {filteredPc.length} รายการ)
+            </span>
+            <span className="text-slate-500 text-[11px]">เรียงจากรายการล่าสุดลงไป</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-[#DCE6D8] text-slate-800 uppercase text-[10.5px] font-extrabold border-b border-slate-300">
+                <tr>
+                  <th className="py-2.5 px-3 w-14">#</th>
+                  <th className="py-2.5 px-3 w-28">วันที่</th>
+                  <th className="py-2.5 px-3">รายการ & หมายเหตุ</th>
+                  <th className="py-2.5 px-3 text-right text-rose-800 w-28">จ่ายออก (Out)</th>
+                  <th className="py-2.5 px-3 text-right text-emerald-800 w-28">รับเข้า (In)</th>
+                  <th className="py-2.5 px-3 text-right w-32">คงเหลือ (Total)</th>
+                  <th className="py-2.5 px-3 text-center w-20">ไฟล์</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredPc.length === 0 ? (
+                  <tr><td colSpan={7} className="py-10 text-center text-slate-400">ไม่พบรายการเงินสดย่อยในช่วงนี้</td></tr>
+                ) : filteredPc.map(item => (
+                  <tr key={item.id} className="hover:bg-slate-50">
+                    <td className="py-2.5 px-3 font-mono text-slate-400 whitespace-nowrap">{item.seqNo || item.id}</td>
+                    <td className="py-2.5 px-3 font-mono font-semibold text-slate-700 whitespace-nowrap">{item.date || '—'}</td>
+                    <td className="py-2.5 px-3">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                          item.inAmount > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-800 border-slate-200'
+                        }`}>
+                          {item.typeDetail}
+                        </span>
+                        {item.memo && <span className="text-slate-700 font-medium">{item.memo}</span>}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-bold text-rose-600 whitespace-nowrap">
+                      {item.outAmount > 0 ? `- ฿${item.outAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-bold text-emerald-700 whitespace-nowrap">
+                      {item.inAmount > 0 ? `+ ฿${item.inAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-extrabold text-slate-900 whitespace-nowrap">
+                      ฿{Number(item.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                      {item.linkFile ? (
+                        <a
+                          href={item.linkFile}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold inline-flex items-center gap-1"
+                        >
+                          <span>ดูบิล</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Modal บันทึกรายการรับ/จ่ายเงินสดย่อย พร้อมคำนวณยอดคงเหลือล่วงหน้า */}
+        {pcModalOpen && (
+          <Modal
+            title={pcEntryType === 'IN' ? '📥 เติมเงินสดย่อยเข้ากอง (In)' : '📤 จดจ่ายเงินสดย่อย (Out)'}
+            onClose={() => setPcModalOpen(false)}
+          >
+            <form onSubmit={handlePcSubmit} className="space-y-3.5 text-xs">
+              {/* Toggle In / Out inside modal */}
+              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => { setPcEntryType('OUT'); setPcForm(f => ({ ...f, typeDetail: f.typeDetail === 'Get money' ? 'Office supplies' : f.typeDetail })); }}
+                  className={`py-2 rounded-lg font-extrabold transition ${pcEntryType === 'OUT' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-600'}`}
+                >
+                  📤 จ่ายเงินออก (Out)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setPcEntryType('IN'); setPcForm(f => ({ ...f, typeDetail: 'Get money' })); }}
+                  className={`py-2 rounded-lg font-extrabold transition ${pcEntryType === 'IN' ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600'}`}
+                >
+                  📥 เติมเงินเข้า (In)
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-600">วันที่ *</label>
+                  <input
+                    type="date"
+                    required
+                    value={pcForm.date}
+                    onChange={e => setPcForm({ ...pcForm, date: e.target.value, refNo: e.target.value.slice(0, 7).replace('-', '') })}
+                    className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600">จำนวนเงิน (บาท) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    autoFocus
+                    placeholder="0.00"
+                    value={pcForm.amount}
+                    onChange={e => setPcForm({ ...pcForm, amount: e.target.value })}
+                    className="w-full mt-1 px-3 py-2 border rounded-lg font-black text-base text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-600">ประเภทรายการ (Type Detail) *</label>
+                <input
+                  type="text"
+                  list="pc-type-list"
+                  required
+                  value={pcForm.typeDetail}
+                  onChange={e => setPcForm({ ...pcForm, typeDetail: e.target.value })}
+                  className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
+                />
+                <datalist id="pc-type-list">
+                  <option value="Office supplies" />
+                  <option value="Maid - Cleaning" />
+                  <option value="Transportation fee" />
+                  <option value="DHL - Delivery fee" />
+                  <option value="Give to Selling" />
+                  <option value="Get money" />
+                  <option value="Other" />
+                </datalist>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-600">รายละเอียด / หมายเหตุ (Memo)</label>
+                <input
+                  type="text"
+                  value={pcForm.memo}
+                  onChange={e => setPcForm({ ...pcForm, memo: e.target.value })}
+                  placeholder="เช่น ซื้อกระดาษ A4, ค่าแม่บ้าน, ค่าส่งเอกสาร..."
+                  className="w-full mt-1 px-3 py-2 border rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-600">ลิงก์ใบเสร็จ (ถ้ามี)</label>
+                <input
+                  type="url"
+                  value={pcForm.linkFile}
+                  onChange={e => setPcForm({ ...pcForm, linkFile: e.target.value })}
+                  placeholder="https://drive.google.com/..."
+                  className="w-full mt-1 px-3 py-2 border rounded-lg"
+                />
+              </div>
+
+              {/* Live Balance Preview Box */}
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <span className="text-slate-600 font-bold">ยอดคงเหลือหลังบันทึก (Total):</span>
+                <div className="text-right">
+                  <span className="text-xs text-slate-400 mr-2">฿{latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })} ➔</span>
+                  <span className={`text-base font-black ${previewBalance < 0 ? 'text-rose-600' : 'text-[#0D3A29]'}`}>
+                    ฿{previewBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setPcModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold hover:bg-slate-50"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPc}
+                  className="px-5 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white font-extrabold disabled:opacity-50"
+                >
+                  {savingPc ? 'กำลังบันทึก...' : '✓ บันทึกลงชีตทันที'}
+                </button>
+              </div>
+            </form>
+          </Modal>
+        )}
+      </div>
+    );
+  }
+
+  // 5. SUMMARY / 6. ARCHIVE / 7. SETTINGS
+  if (activeMenu === 'summary') {
+    return (
+      <div className="space-y-4">
+        <AdminFlowBanner />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <KpiCard badge={t.summaryTotal} amount={enrichedExpenses.reduce((s, e) => s + Number(e.grossAmount || 0), 0)} />
+          <KpiCard badge={t.summaryPaid} badgeColor="bg-emerald-100 text-emerald-800" amountColor="text-emerald-700" amount={enrichedExpenses.filter(e => e.status === 'Paid').reduce((s, e) => s + Number(e.netPayable || 0), 0)} />
+          <KpiCard badge={t.summaryUnpaid} badgeColor="bg-amber-100 text-amber-800" amountColor="text-amber-600" amount={enrichedExpenses.filter(e => e.status === 'Waiting Payment').reduce((s, e) => s + Number(e.netPayable || 0), 0)} />
+        </div>
+      </div>
+    );
+  }
+
+  if (activeMenu === 'settings' || activeMenu === 'archive') {
+    const filteredDocs = documents.filter(d =>
+      String(d.supplier || '').toLowerCase().includes(archiveQuery.toLowerCase()) ||
+      String(d.fileName || '').toLowerCase().includes(archiveQuery.toLowerCase()) ||
+      String(d.id || '').toLowerCase().includes(archiveQuery.toLowerCase())
+    );
+    const filteredSuppliers = suppliers.filter(s =>
+      String(s.name || '').toLowerCase().includes(supplierQuery.toLowerCase()) ||
+      String(s.id || '').toLowerCase().includes(supplierQuery.toLowerCase()) ||
+      String(s.taxId || '').toLowerCase().includes(supplierQuery.toLowerCase())
+    );
+
+    return (
+      <div className="space-y-4">
+        {/* Sub-menu Tabs inside Settings (การจัดการ) */}
+        <div className="bg-white p-2 rounded-xl border border-slate-200 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSettingsTab('SUPPLIERS')}
+            className={`px-4 py-2 rounded-lg text-xs font-extrabold transition ${
+              settingsTab === 'SUPPLIERS' ? 'bg-[#0D3A29] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            🏢 {t.suppliers || 'Suppliers'} ({suppliers.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsTab('ARCHIVE')}
+            className={`px-4 py-2 rounded-lg text-xs font-extrabold transition ${
+              settingsTab === 'ARCHIVE' ? 'bg-[#0D3A29] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            🗂️ {t.archive || 'คลังเอกสาร'} ({documents.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsTab('SYSTEM')}
+            className={`px-4 py-2 rounded-lg text-xs font-extrabold transition ${
+              settingsTab === 'SYSTEM' ? 'bg-[#0D3A29] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            ⚙️ ตั้งค่าระบบ & โฟลเดอร์ (System)
+          </button>
+        </div>
+
+        {settingsTab === 'SUPPLIERS' && (
+          <div className="space-y-3">
+            <div className="bg-white p-3.5 rounded-xl border relative max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-6 top-6" />
+              <input
+                type="text"
+                placeholder="🔍 ค้นหาชื่อคู่ค้า, รหัส Supplier, เลขผู้เสียภาษี..."
+                value={supplierQuery}
+                onChange={e => setSupplierQuery(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 border rounded-lg text-xs"
+              />
+            </div>
+            <DataTable
+              data={filteredSuppliers}
+              columns={[
+                { header: 'Supplier ID', accessor: 'id', nowrap: true },
+                { header: 'SME Move ID', accessor: 'smeId', nowrap: true },
+                { header: t.colSupplier, render: s => <span className="font-bold text-slate-900">{s.name}</span> },
+                { header: 'Tax ID', render: s => <span className="font-mono text-slate-600">{s.taxId || '—'}</span>, nowrap: true }
+              ]}
+            />
+          </div>
+        )}
+
+        {settingsTab === 'ARCHIVE' && (
+          <div className="space-y-3">
+            <div className="bg-white p-3.5 rounded-xl border relative max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-6 top-6" />
+              <input
+                type="text"
+                placeholder={t.archiveSearchPlaceholder}
+                value={archiveQuery}
+                onChange={e => setArchiveQuery(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 border rounded-lg text-xs"
+              />
+            </div>
+            <DataTable
+              data={filteredDocs}
+              columns={[
+                { header: t.colDocId, accessor: 'id', nowrap: true },
+                { header: t.colDocTrack, nowrap: true, render: d => renderTrackBadge(d.track) },
+                {
+                  header: t.colFileName,
+                  nowrap: true,
+                  render: d => d.fileUrl ? (
+                    <a href={d.fileUrl} target="_blank" rel="noreferrer" className="font-bold text-emerald-800 hover:underline inline-flex items-center gap-1">
+                      <span>{d.fileName || d.id}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  ) : (
+                    <span className="font-bold text-slate-700">{d.fileName || d.id}</span>
+                  )
+                },
+                { header: t.colDocType, accessor: 'docType', nowrap: true },
+                { header: t.colSupplier, accessor: 'supplier' },
+                { header: t.colAmountThb, align: 'right', nowrap: true, render: d => `THB ${Number(d.amountThb || 0).toFixed(2)}` },
+                { header: t.colLinkedExp, render: d => d.expenseId || '-', nowrap: true }
+              ]}
+            />
+          </div>
+        )}
+
+        {settingsTab === 'SYSTEM' && (
+          <div className="bg-white p-6 rounded-xl border grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div className="p-4 border rounded-xl">
+              <div className="font-bold">Google Drive 3 Inboxes & Monthly Archive</div>
+              <div className="text-xs text-slate-500 font-mono mt-1 space-y-0.5">
+                <div>1. _INBOX_Company_Expenses (COMPANY)</div>
+                <div>2. _INBOX_Staff_Expenses (STAFF)</div>
+                <div>3. _INBOX_Petty_Cash (PETTY_CASH)</div>
+                <div className="text-emerald-700 font-bold pt-1">➔ Archive: _INBOX_Accounting_Documents / YYYY_M</div>
+              </div>
+            </div>
+            <div className="p-4 border rounded-xl">
+              <div className="font-bold">Databases & System Version</div>
+              <div className="text-xs text-slate-600 mt-1 space-y-1">
+                <div className="text-emerald-700 font-bold">FIT THAI Accounting Dashboard R1.9.0 (Petty Cash + Unified Navigation)</div>
+                <div>• DS_Expense · DB_Purchase · DB_Petty_Cash · TD_Accounting_Document</div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return null;
+}
+
+function CompanyExpenseForm({ t, L, sourceDoc, suppliers, templates, onCancel, onSave }) {
+  const { notify, refreshAllData } = useAccounting();
+  const [tplId, setTplId] = useState('');
+  const [saveAsTemplate, setSaveAsTemplate] = useState(false);
+  const [savingForm, setSavingForm] = useState(false);
+  const [form, setForm] = useState({
+    docDate: sourceDoc?.receiptDate || new Date().toISOString().slice(0, 10),
+    supplier: sourceDoc?.supplier || '',
+    title: sourceDoc?.description || '',
+    department: 'General',
+    category: sourceDoc?.category || 'Other',
+    paymentMethod: 'Bank_Transfer',
+    grossAmount: sourceDoc?.amountThb || 0,
+    vatAmount: sourceDoc?.vat || 0,
+    whtAmount: sourceDoc?.wht || 0
+  });
+
+  const validTemplates = useMemo(
+    () => (templates || []).filter(tpl => String(tpl.title || tpl.Title || '').trim() !== ''),
+    [templates]
+  );
+
+  const applyTemplate = () => {
+    const tpl = validTemplates.find(x => String(x.id || x.ID) === String(tplId));
+    if (!tpl) return;
+    setForm(prev => ({
+      ...prev,
+      supplier: tpl.supplier || prev.supplier,
+      title: tpl.reasonMemo || tpl.title || tpl.Title || prev.title,
+      department: tpl.department || prev.department,
+      category: tpl.accountCode || tpl.Accounts_Title || prev.category,
+      grossAmount: prev.grossAmount || Number(tpl.defaultAmount || tpl.Grand_Total_Amount_THB || 0),
+      whtAmount: Number(tpl.whtAmount || tpl.WHT_THB || prev.whtAmount || 0)
+    }));
+    if (tpl.remarkMemo) {
+      notify(L.tplConditionToast.replace('{remark}', tpl.remarkMemo), 'warning');
+    }
+  };
+
+  const handleSaveSubmit = async () => {
+    setSavingForm(true);
+    try {
+      if (saveAsTemplate) {
+        const tplRes = await callGAS('saveStandardTemplate', { templateData: form });
+        if (tplRes?.saved) {
+          notify(L.tplSavedToast.replace('{title}', tplRes.title));
+          refreshAllData(true);
+        }
+      }
+      onSave(form);
+    } finally {
+      setSavingForm(false);
+    }
+  };
+
+  return (
+    <div className="bg-white rounded-xl border p-6 space-y-5 max-w-3xl mx-auto">
+      <div className="flex justify-between items-center border-b pb-3">
+        <button onClick={onCancel} className="px-3 py-1.5 border rounded-lg text-xs">←</button>
+        <h2 className="font-bold text-lg">{t.addExpenseDirectBtn}</h2>
+      </div>
+      <div className="p-3 bg-slate-50 rounded-xl flex items-center justify-between gap-2 text-xs">
+        <span className="font-bold">{t.tabTemplates}:</span>
+        <div className="flex gap-2">
+          <select value={tplId} onChange={e => setTplId(e.target.value)} className="px-3 py-1.5 border rounded-lg bg-white">
+            <option value="">-- Select --</option>
+            {validTemplates.map(tpl => (
+              <option key={tpl.id || tpl.ID} value={tpl.id || tpl.ID}>
+                {String(tpl.title || tpl.Title).trim()}
+              </option>
+            ))}
+          </select>
+          <button type="button" onClick={applyTemplate} className="px-3 py-1.5 bg-slate-900 text-white rounded-lg font-bold">Apply</button>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+        <div>
+          <label className="text-xs text-slate-500">{t.colDocDate} *</label>
+          <input type="date" value={form.docDate} onChange={e => setForm({ ...form, docDate: e.target.value })} className="w-full mt-1 px-3 py-2 border rounded-lg" />
+        </div>
+        <div>
+          <label className="text-xs text-slate-500">{t.colSupplier} *</label>
+          <input type="text" list="sup-list" value={form.supplier} onChange={e => setForm({ ...form, supplier: e.target.value })} className="w-full mt-1 px-3 py-2 border rounded-lg" />
+          <datalist id="sup-list">{suppliers.map(s => <option key={s.id || s.ID} value={s.name || s.Partner_Name} />)}</datalist>
+        </div>
+        <div className="md:col-span-2">
+          <label className="text-xs text-slate-500">{t.colExpenseTitle} *</label>
+          <input type="text" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} className="w-full mt-1 px-3 py-2 border rounded-lg" />
+        </div>
+        <div>
+          <label className="text-xs text-slate-500">{t.colAmountThb}</label>
+          <input type="number" value={form.grossAmount} onChange={e => setForm({ ...form, grossAmount: Number(e.target.value) })} className="w-full mt-1 px-3 py-2 border rounded-lg font-bold" />
+        </div>
+        <div>
+          <label className="text-xs text-slate-500">WHT (THB)</label>
+          <input type="number" value={form.whtAmount} onChange={e => setForm({ ...form, whtAmount: Number(e.target.value) })} className="w-full mt-1 px-3 py-2 border rounded-lg bg-amber-50/40" />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t">
+        <label className="flex items-center gap-2 text-xs font-semibold text-emerald-950 bg-emerald-50/80 border border-emerald-200 px-3 py-2 rounded-xl cursor-pointer">
+          <input
+            type="checkbox"
+            checked={saveAsTemplate}
+            onChange={e => setSaveAsTemplate(e.target.checked)}
+            className="rounded border-emerald-400 text-[#0D3A29] focus:ring-[#0D3A29]"
+          />
+          <span>{L.saveAsTplLabel}</span>
+        </label>
+        <button
+          type="button"
+          disabled={savingForm}
+          onClick={handleSaveSubmit}
+          className="px-5 py-2 bg-[#0F4C3A] hover:bg-[#15604A] text-white rounded-xl text-xs font-bold disabled:opacity-50"
+        >
+          {savingForm ? L.saving : '✓ Save'}
+        </button>
+      </div>
+    </div>
+  );
+}

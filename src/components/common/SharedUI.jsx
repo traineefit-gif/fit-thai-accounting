@@ -1,0 +1,103 @@
+// ============================================================================
+// SHARED UI COMPONENTS (StatusBadge, KpiCard, DataTable, Modal)
+// ตำแหน่งไฟล์ในโปรเจกต์: src/components/common/SharedUI.jsx
+// ============================================================================
+
+import React from 'react';
+import { useAccounting } from '../../context/AccountingContext';
+
+export function StatusBadge({ status }) {
+  const { t } = useAccounting();
+  const styles = {
+    'Confirmed': 'bg-blue-100 text-blue-800',
+    'Pending': 'bg-amber-100 text-amber-800',
+    'Pending Review': 'bg-amber-100 text-amber-800',
+    'Submitted': 'bg-amber-100 text-amber-800',
+    'Approved': 'bg-purple-100 text-purple-800',
+    'Approved (Waiting Payment)': 'bg-purple-100 text-purple-800',
+    'Waiting Payment': 'bg-amber-100 text-amber-800',
+    'Paid': 'bg-emerald-100 text-emerald-800',
+    'Returned': 'bg-rose-100 text-rose-800'
+  };
+  const labels = {
+    'Confirmed': t.confirmed,
+    'Pending': t.pendingDirect || 'รอดำเนินการ',
+    'Pending Review': t.pendingReview,
+    'Submitted': t.submitted,
+    'Approved': t.approved,
+    'Approved (Waiting Payment)': t.approvedWaiting,
+    'Waiting Payment': t.waitingPayment,
+    'Paid': t.paid,
+    'Returned': t.returned
+  };
+  return (
+    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${styles[status] || 'bg-slate-100 text-slate-700'}`}>
+      {labels[status] || status}
+    </span>
+  );
+}
+
+export function KpiCard({ badge, badgeColor = 'bg-blue-100 text-blue-800', amount, countText, amountColor = 'text-slate-900' }) {
+  return (
+    <div className="bg-white p-4 rounded-xl border border-slate-200">
+      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap ${badgeColor}`}>
+        {badge}
+      </span>
+      <div className={`text-xl font-bold mt-2.5 ${amountColor}`}>฿ {amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
+      {countText && <div className="text-xs text-slate-400 mt-0.5">{countText}</div>}
+    </div>
+  );
+}
+
+export function DataTable({ columns, data, onRowClick, emptyText = 'ไม่มีข้อมูลรายการ' }) {
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+      <table className="w-full text-sm text-left">
+        <thead className="bg-emerald-50/70 text-slate-600 text-xs uppercase border-b border-slate-200">
+          <tr>
+            {columns.map((col, idx) => (
+              <th key={idx} className={`py-3 px-4 whitespace-nowrap ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : ''}`}>
+                {col.header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {data.length === 0 ? (
+            <tr>
+              <td colSpan={columns.length} className="py-10 text-center text-xs text-slate-400">{emptyText}</td>
+            </tr>
+          ) : (
+            data.map((row, rIdx) => (
+              <tr
+                key={row.id || rIdx}
+                onClick={() => onRowClick && onRowClick(row)}
+                className={`hover:bg-slate-50 transition ${onRowClick ? 'cursor-pointer' : ''}`}
+              >
+                {columns.map((col, cIdx) => (
+                  <td key={cIdx} className={`py-3.5 px-4 ${col.nowrap ? 'whitespace-nowrap' : ''} ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : ''}`}>
+                    {col.render ? col.render(row) : row[col.accessor]}
+                  </td>
+                ))}
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Modal({ title, onClose, children, maxWidth = 'max-w-lg' }) {
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+      <div className={`bg-white rounded-2xl ${maxWidth} w-full p-6 space-y-4 shadow-2xl`}>
+        <div className="flex items-center justify-between border-b pb-3">
+          <h3 className="font-bold text-lg text-slate-900">{title}</h3>
+          <button onClick={onClose} className="px-2.5 py-1 rounded-lg border text-xs hover:bg-slate-50">ปิด</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
