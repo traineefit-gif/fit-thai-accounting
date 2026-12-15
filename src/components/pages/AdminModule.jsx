@@ -2436,31 +2436,47 @@ export default function AdminModule() {
     );
   }
 
-  // 4.5 PETTY CASH (Cash on Hand + Total Outflow + Compact Controls + 3 Languages TH/EN/JP)
+  // 4.5 PETTY CASH (Accurate Date-Based Periods + Latest Date Balance + 3 Languages TH/EN/JP)
   if (activeMenu === 'petty-cash') {
     const pcList = Array.isArray(pettyCash) ? pettyCash : [];
-    const latestBalance = pcList.length > 0 ? Number(pcList[pcList.length - 1].balance || 0) : 0;
+
+    // 1. เรียงรายการตามวันที่ล่าสุด -> เก่าสุด (ถ้าวันเดียวกัน เรียงตามเลขลำดับ seqNo มาก -> น้อย)
+    const sortedPcList = [...pcList].sort((a, b) => {
+      const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return Number(b.seqNo || 0) - Number(a.seqNo || 0);
+    });
+
+    // ยอดคงเหลือล่าสุดจริง (จากรายการที่วันที่ล่าสุดและลำดับสูงสุด)
+    const latestBalance = sortedPcList.length > 0 ? Number(sortedPcList[0].balance || 0) : 0;
+
+    // 2. สร้างตัวเลือกงวดเดือนจาก "วันที่จริง (YYYY-MM)" แทน refNo เพื่อป้องกันรายการคีย์ย้อนหลังปนงวด
+    const getItemYm = (item) => {
+      const d = String(item.date || '').trim();
+      if (/^\d{4}-\d{2}/.test(d)) return d.slice(0, 7);
+      const r = String(item.refNo || '').trim();
+      if (/^\d{6}$/.test(r)) return `${r.slice(0, 4)}-${r.slice(4, 6)}`;
+      return '';
+    };
 
     const periods = Array.from(
-      new Set(
-        pcList
-          .map(x => String(x.refNo || '').trim())
-          .filter(val => /^\d{6}$/.test(val))
-      )
+      new Set(sortedPcList.map(getItemYm).filter(Boolean))
     ).sort().reverse();
-    const currentMonthRef = periods[0] || new Date().toISOString().slice(0, 7).replace('-', '');
+
+    const currentMonthRef = periods[0] || new Date().toISOString().slice(0, 7);
     const activePeriod = pcPeriodFilter === 'INIT' ? currentMonthRef : pcPeriodFilter;
 
     const periodItems = activePeriod === 'ALL'
-      ? pcList
-      : pcList.filter(x => String(x.refNo || '').trim() === activePeriod);
+      ? sortedPcList
+      : sortedPcList.filter(x => getItemYm(x) === activePeriod);
 
+    // คำนวณยอดจ่ายออกเฉพาะรายการในเดือนนั้นจริงๆ
     const periodOutItems = periodItems.filter(x => Number(x.outAmount || 0) > 0);
     const periodOutTotal = periodOutItems.reduce((s, x) => s + Number(x.outAmount || 0), 0);
 
     const pendingPcDocs = documents.filter(d => d.track === 'PETTY_CASH' && !d.expenseId && !d.purchaseId);
 
-    const filteredPc = [...periodItems].reverse().filter(item => {
+    const filteredPc = periodItems.filter(item => {
       const q = pcSearch.trim().toLowerCase();
       if (q) {
         const hay = [item.seqNo, item.id, item.date, item.typeDetail, item.memo, item.refNo].join(' ').toLowerCase();
@@ -2471,9 +2487,10 @@ export default function AdminModule() {
 
     const formatPeriodLabel = (ym) => {
       if (!ym || ym === 'ALL') return L.pcAllPeriods;
-      if (ym.length === 6) {
-        const y = ym.slice(0, 4);
-        const m = parseInt(ym.slice(4, 6), 10);
+      const clean = ym.replace('-', '');
+      if (clean.length === 6) {
+        const y = clean.slice(0, 4);
+        const m = parseInt(clean.slice(4, 6), 10);
         if (lang === 'EN') {
           const enMonths = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
           return `${enMonths[m] || m} ${y}`;
@@ -2687,7 +2704,7 @@ export default function AdminModule() {
                 onChange={e => setPcPeriodFilter(e.target.value)}
                 className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-700"
               >
-                <option value="ALL">{L.pcAllPeriods} ({pcList.length})</option>
+                <option value="ALL">{L.pcAllPeriods} ({sortedPcList.length})</option>
                 {periods.map(p => (
                   <option key={p} value={p}>{formatPeriodLabel(p)}</option>
                 ))}
