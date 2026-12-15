@@ -86,6 +86,7 @@ const UI_TXT = {
     pillAll: 'ทั้งหมด',
     pillCompany: 'ค่าใช้จ่ายบริษัท',
     pillStaff: 'เบิกคืนพนักงาน',
+    pillSalesPc: 'เงินสดย่อยฝ่ายขาย',
     searchExpPlaceholder: '🔍 ค้นหา Exp ID, คู่ค้า, เลขที่ PO/INV...',
     allMonths: 'ทุกเดือน',
     groupByStatus: 'จัดกลุ่มตามสถานะ',
@@ -235,6 +236,7 @@ const UI_TXT = {
     pillAll: 'All',
     pillCompany: 'Company Direct',
     pillStaff: 'Staff Reimbursement',
+    pillSalesPc: 'Sales Petty Cash',
     searchExpPlaceholder: '🔍 Search Exp ID, supplier, PO/INV...',
     allMonths: 'All Months',
     groupByStatus: 'Group by Status',
@@ -384,6 +386,7 @@ const UI_TXT = {
     pillAll: 'すべて',
     pillCompany: '会社経費',
     pillStaff: 'スタッフ立替',
+    pillSalesPc: '営業小口現金',
     searchExpPlaceholder: '🔍 Exp ID・取引先・PO/INV番号...',
     allMonths: '全期間',
     groupByStatus: 'ステータス別にグループ化',
@@ -675,7 +678,13 @@ export default function AdminModule() {
   const baseForKpi = useMemo(() => {
     const q = expSearch.trim().toLowerCase();
     return enrichedExpenses.filter(e => {
-      if (typeFilter !== 'ALL' && e.originType !== typeFilter) return false;
+      if (typeFilter !== 'ALL') {
+        if (typeFilter === 'SALES_PETTY_CASH') {
+          if (e.originType === 'COMPANY_DIRECT' || e.originType === 'STAFF_REIMBURSEMENT') return false;
+        } else if (e.originType !== typeFilter) {
+          return false;
+        }
+      }
       if (expMonth && !String(e.docDate || '').startsWith(expMonth)) return false;
       if (q) {
         const hay = [e.id, e.shortId, e.title, e.supplier, e.category, ...(e.bundleBadges || []).map(b => `${b.code} ${b.label}`)].join(' ').toLowerCase();
@@ -1778,8 +1787,18 @@ export default function AdminModule() {
             />
           </td>
           <td className="py-3 px-3 whitespace-nowrap">
-            <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${e.originType === 'COMPANY_DIRECT' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-purple-50 text-purple-700 border-purple-200'}`}>
-              {e.originType === 'COMPANY_DIRECT' ? L.pillCompany : L.pillStaff}
+            <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+              e.originType === 'COMPANY_DIRECT'
+                ? 'bg-blue-50 text-blue-700 border-blue-200'
+                : e.originType === 'STAFF_REIMBURSEMENT'
+                ? 'bg-purple-50 text-purple-700 border-purple-200'
+                : 'bg-teal-50 text-teal-800 border-teal-200'
+            }`}>
+              {e.originType === 'COMPANY_DIRECT'
+                ? L.pillCompany
+                : e.originType === 'STAFF_REIMBURSEMENT'
+                ? L.pillStaff
+                : L.pillSalesPc}
             </span>
           </td>
           <td className="py-3 px-3 whitespace-nowrap" title={e.id}>
@@ -2033,6 +2052,12 @@ export default function AdminModule() {
                 >
                   {L.pillStaff} ({enrichedExpenses.filter(e => e.originType === 'STAFF_REIMBURSEMENT').length})
                 </button>
+                <button
+                  onClick={() => setTypeFilter('SALES_PETTY_CASH')}
+                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'SALES_PETTY_CASH' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                >
+                  {L.pillSalesPc} ({enrichedExpenses.filter(e => e.originType !== 'COMPANY_DIRECT' && e.originType !== 'STAFF_REIMBURSEMENT').length})
+                </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -2166,8 +2191,18 @@ export default function AdminModule() {
             <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/80 space-y-3">
               <div className="font-extrabold text-slate-500 uppercase tracking-wider text-[11px]">{L.paySec1Title}</div>
               <div>
-                <span className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] ${activePayExp.originType === 'STAFF_REIMBURSEMENT' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}`}>
-                  {activePayExp.originType === 'STAFF_REIMBURSEMENT' ? L.pillStaff : L.pillCompany}
+                <span className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] ${
+                  activePayExp.originType === 'COMPANY_DIRECT'
+                    ? 'bg-blue-100 text-blue-800'
+                    : activePayExp.originType === 'STAFF_REIMBURSEMENT'
+                    ? 'bg-purple-100 text-purple-800'
+                    : 'bg-teal-100 text-teal-800'
+                }`}>
+                  {activePayExp.originType === 'COMPANY_DIRECT'
+                    ? L.pillCompany
+                    : activePayExp.originType === 'STAFF_REIMBURSEMENT'
+                    ? L.pillStaff
+                    : L.pillSalesPc}
                 </span>
                 <div className="font-extrabold text-base text-slate-900 mt-2">{activePayExp.title}</div>
                 <div className="text-slate-500 font-mono text-[11px] mt-0.5">{activePayExp.settlementId || activePayExp.shortId}</div>
