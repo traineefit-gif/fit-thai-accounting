@@ -1,4 +1,4 @@
-﻿export const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbya13vnb5Lg5lhZ-FgmBmOjyMYMSXSoytr1E6PSyrRoIL9-Ltm32ThC7bvR-iaGg7h3/exec';
+﻿export const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwN8mNYse7A3gQefkoJINs00AqmFJRVpd3Q_dkxg_-b5QwfWGO0Zaz-aFw-7md1Fk8/exec';
 const DEFAULT_API_USER = 'trainee_fit@fitthai.net';
 
 export async function callGAS(action, payload = null, method = null) {
