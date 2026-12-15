@@ -62,6 +62,24 @@ const UI_TXT = {
     refNoLabel: 'เลขที่อ้างอิง (Ref No.)',
     totalAmountLabel: 'จำนวนเงินรวม',
     summaryLabel: 'รายละเอียดรายการ (Item Summary)',
+    fxBoxTitle: '💱 แปลงสกุลเงินต่างประเทศเป็นเงินบาท (THB)',
+    fxOrigLabel: 'ยอดตามบิลเดิม',
+    fxRateLabel: 'อัตราแลกเปลี่ยน (Rate)',
+    fxThbLabel: 'ยอดเงินบาทสุทธิ (THB) *',
+    fxApplyNote: 'ระบบจะบันทึกยอดเงินบาทสุทธิ (THB) ลงบัญชีและใบเบิกจ่ายให้อัตโนมัติ',
+    itemsSecTitle: '📦 รายการสินค้า / บริการย่อย (TD_AccountingDocument_Items ➔ MD_Item)',
+    itemsAddBtn: '+ เพิ่มรายการ',
+    itemsSumToHeaderBtn: 'รวมยอดเข้าหัวบิล',
+    itemsColName: 'ชื่อสินค้า / บริการ',
+    itemsColCat: 'หมวดหมู่',
+    itemsColQty: 'จำนวน',
+    itemsColPrice: 'ราคา/หน่วย',
+    itemsColAmt: 'รวมเงิน',
+    itemsEmptyHint: 'ยังไม่มีรายการสินค้าย่อย — กด "ให้ AI อ่านข้อมูลใหม่" หรือ "+ เพิ่มรายการ" เพื่อบันทึกลง TD_AccountingDocument_Items และ MD_Item',
+    ceCardAll: 'รายการทั้งหมด',
+    ceCardInc: 'เอกสารไม่ครบ / รอตรวจ',
+    ceCardReady: 'รอโอนชำระ (บิลบริษัท)',
+    ceCardPaid: 'จ่ายแล้ว (Paid / เงินสดย่อย)',
     cancelBtn: 'ยกเลิก',
     createPaidBtn: 'สร้างค่าใช้จ่าย & ปิดยอด Paid',
     confirmDocBtn: 'ยืนยันเอกสาร (Confirm)',
@@ -212,6 +230,24 @@ const UI_TXT = {
     refNoLabel: 'Reference No.',
     totalAmountLabel: 'Total Amount',
     summaryLabel: 'Item Summary',
+    fxBoxTitle: '💱 Foreign Currency to THB Conversion',
+    fxOrigLabel: 'Original Bill Amount',
+    fxRateLabel: 'Exchange Rate',
+    fxThbLabel: 'Net THB Amount *',
+    fxApplyNote: 'Confirmed THB amount will be used for claims & company expenses',
+    itemsSecTitle: '📦 Line Items (TD_AccountingDocument_Items ➔ MD_Item)',
+    itemsAddBtn: '+ Add Item',
+    itemsSumToHeaderBtn: 'Sum to Total',
+    itemsColName: 'Item / Service Name',
+    itemsColCat: 'Category',
+    itemsColQty: 'Qty',
+    itemsColPrice: 'Unit Price',
+    itemsColAmt: 'Amount',
+    itemsEmptyHint: 'No line items yet — click "AI Re-Extract" or "+ Add Item" to sync with TD_AccountingDocument_Items & MD_Item',
+    ceCardAll: 'All Expenses',
+    ceCardInc: 'Incomplete / Review',
+    ceCardReady: 'Ready to Pay (Bills)',
+    ceCardPaid: 'Paid (Transfer / Petty Cash)',
     cancelBtn: 'Cancel',
     createPaidBtn: 'Create Expense & Mark Paid',
     confirmDocBtn: 'Confirm Document',
@@ -362,6 +398,24 @@ const UI_TXT = {
     refNoLabel: '参照番号 (Ref No.)',
     totalAmountLabel: '合計金額',
     summaryLabel: '内容・明細 (Item Summary)',
+    fxBoxTitle: '💱 外貨からタイバーツ（THB）への換算',
+    fxOrigLabel: '元の請求金額',
+    fxRateLabel: '為替レート (Rate)',
+    fxThbLabel: '確定支払金額 (THB) *',
+    fxApplyNote: '確定したTHB金額が経費精算および会社経費に反映されます',
+    itemsSecTitle: '📦 商品・サービス明細 (TD_AccountingDocument_Items ➔ MD_Item)',
+    itemsAddBtn: '+ 明細を追加',
+    itemsSumToHeaderBtn: '合計に反映',
+    itemsColName: '品名・サービス名',
+    itemsColCat: 'カテゴリ',
+    itemsColQty: '数量',
+    itemsColPrice: '単価',
+    itemsColAmt: '金額',
+    itemsEmptyHint: '明細データがありません。「AI 再読み取り」または「+ 明細を追加」で TD_AccountingDocument_Items と MD_Item に登録できます',
+    ceCardAll: '経費合計',
+    ceCardInc: '書類不足・要確認',
+    ceCardReady: '振込待ち（会社請求書）',
+    ceCardPaid: '支払済（振込・小口現金）',
     cancelBtn: 'キャンセル',
     createPaidBtn: '経費作成＆支払完了 (Paid)',
     confirmDocBtn: '書類を確定する (Confirm)',
@@ -499,6 +553,7 @@ export default function AdminModule() {
   const [docSearch, setDocSearch] = useState('');
   const [inspectingDoc, setInspectingDoc] = useState(null);
   const [docEditForm, setDocEditForm] = useState(null);
+  const [docItemsList, setDocItemsList] = useState([]);
   const [confirmingDoc, setConfirmingDoc] = useState(false);
   const [reReadingAi, setReReadingAi] = useState(false);
 
@@ -555,17 +610,45 @@ export default function AdminModule() {
 
   const openDocInspector = (doc) => {
     setInspectingDoc(doc);
+    const origCurr = String(doc.currency || 'THB').toUpperCase().trim() || 'THB';
+    const origAmt = Number(doc.amount || 0);
+    const defaultRate = origCurr === 'THB' ? 1 : (Number(doc.exchangeRate) > 0 ? Number(doc.exchangeRate) : (origCurr === 'USD' ? 34.5 : origCurr === 'JPY' ? 0.23 : 1));
+    const initialThb = origCurr === 'THB'
+      ? origAmt
+      : (Number(doc.amountThb) > 0 && Number(doc.amountThb) !== origAmt
+          ? Number(doc.amountThb)
+          : Math.round(origAmt * defaultRate * 100) / 100);
+
     setDocEditForm({
+      AccountingDocumentID: doc.id,
       DocType: doc.docType || 'RECEIPT',
       DocDate: String(doc.receiptDate || '').slice(0, 10),
       PartnerName: doc.supplier || '',
       RefNo: doc.invoiceNo || '',
-      Currency: doc.currency || 'THB',
-      Amount: Number(doc.amount || 0),
+      OriginalCurrency: origCurr,
+      OriginalAmount: origAmt,
+      ExchangeRateUsed: defaultRate,
+      Currency: 'THB',
+      Amount: initialThb,
       VAT: Number(doc.vat || 0),
       WHT: Number(doc.wht || 0),
       ItemSummary: doc.description || ''
     });
+
+    const existingItems = Array.isArray(doc.items) && doc.items.length > 0
+      ? doc.items.map((it, idx) => ({
+          itemId: it.itemId || `${doc.id}-${idx + 1}`,
+          itemName: it.itemName || '',
+          category: it.category || 'Others',
+          accountCode: it.accountCode || '',
+          quantity: Number(it.quantity) || 1,
+          unitPrice: Number(it.unitPrice) || 0,
+          documentAmount: Number(it.documentAmount) || 0,
+          notes: it.notes || '',
+          masterItemId: it.masterItemId || ''
+        }))
+      : [];
+    setDocItemsList(existingItems);
   };
 
   const handleConfirmDocument = async () => {
@@ -577,13 +660,25 @@ export default function AdminModule() {
 
     setConfirmingDoc(true);
     try {
+      const cleanedItems = (docItemsList || []).filter(it => String(it.itemName || '').trim() !== '');
+      const autoSummary = cleanedItems.length > 0 && !String(docEditForm.ItemSummary || '').trim()
+        ? cleanedItems.map(it => it.itemName).join(', ')
+        : docEditForm.ItemSummary;
+
+      const payloadForm = {
+        ...docEditForm,
+        Currency: 'THB',
+        Amount: Number(docEditForm.Amount) || 0,
+        ItemSummary: autoSummary
+      };
+
       let res = null;
       if (inspectingDoc.fy && inspectingDoc.row) {
         res = await callGAS('confirmDocument', {
           fy: inspectingDoc.fy,
           row: inspectingDoc.row,
-          formData: docEditForm,
-          itemsData: []
+          formData: payloadForm,
+          itemsData: cleanedItems
         });
       }
 
@@ -593,28 +688,31 @@ export default function AdminModule() {
         d.id === inspectingDoc.id
           ? {
               ...d,
-              docType: docEditForm.DocType,
-              receiptDate: docEditForm.DocDate,
-              supplier: docEditForm.PartnerName,
-              invoiceNo: docEditForm.RefNo,
-              currency: docEditForm.Currency,
-              amount: Number(docEditForm.Amount) || 0,
-              vat: Number(docEditForm.VAT) || 0,
-              wht: Number(docEditForm.WHT) || 0,
-              amountThb: Number(docEditForm.Amount) || 0,
-              description: docEditForm.ItemSummary,
+              docType: payloadForm.DocType,
+              receiptDate: payloadForm.DocDate,
+              supplier: payloadForm.PartnerName,
+              invoiceNo: payloadForm.RefNo,
+              currency: 'THB',
+              amount: Number(payloadForm.Amount) || 0,
+              vat: Number(payloadForm.VAT) || 0,
+              wht: Number(payloadForm.WHT) || 0,
+              amountThb: Number(payloadForm.Amount) || 0,
+              description: payloadForm.ItemSummary,
+              items: cleanedItems,
               fileName: newFileName,
               status: 'Confirmed'
             }
           : d
       ));
 
-      notify(res?.renamedFile
+      const itemsMsg = res?.savedItemsCount > 0 ? ` · บันทึก ${res.savedItemsCount} รายการสินค้าลง TD_AccountingDocument_Items & MD_Item` : '';
+      notify((res?.renamedFile
         ? `ยืนยันและเปลี่ยนชื่อไฟล์เป็น ${res.renamedFile} เรียบร้อย`
-        : `Confirmed: ${inspectingDoc.id}`
+        : `Confirmed: ${inspectingDoc.id}`) + itemsMsg
       );
       setInspectingDoc(null);
       setDocEditForm(null);
+      setDocItemsList([]);
       refreshAllData(true);
     } catch (err) {
       notify(`Error: ${err.message}`, 'error');
@@ -790,74 +888,51 @@ export default function AdminModule() {
   };
 
   const AdminFlowBanner = () => (
-    <div className="bg-gradient-to-r from-[#0D3A29] via-[#134D37] to-[#1A5E44] text-white rounded-xl p-3.5 shadow-sm space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="font-extrabold text-emerald-300 tracking-wide uppercase">
-            AI Document-to-Expense Auto-Matching
-          </span>
-          <button
-            type="button"
-            onClick={() => refreshAllData(false)}
-            disabled={loading}
-            className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-emerald-100 font-bold inline-flex items-center gap-1 disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-            <span>{loading ? L.syncing : L.syncBtn}</span>
-          </button>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setActiveMenu('documents')}
-            className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'documents' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
-          >
-            <span>{L.pendingDocsNav} ({documents.filter(d => d.status === 'Pending').length})</span>
-            <ArrowRight className="w-3 h-3" />
-          </button>
-          <button
-            onClick={() => setActiveMenu('settlements')}
-            className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'settlements' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
-          >
-            <span>{L.pendingClaimsNav} ({submittedSets.length})</span>
-            <ArrowRight className="w-3 h-3" />
-          </button>
-          <button
-            onClick={() => { setActiveMenu('payments'); setActivePayExpId(null); }}
-            className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'payments' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
-          >
-            <span>{L.waitingPayNav} ({waitingPays.length})</span>
-            <ArrowRight className="w-3 h-3" />
-          </button>
-        </div>
+    <div className="bg-gradient-to-r from-[#0D3A29] via-[#134D37] to-[#1A5E44] text-white rounded-xl px-3.5 py-2 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-extrabold text-emerald-300 tracking-wide uppercase">
+          AI AUTO-MATCH
+        </span>
+        <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] text-emerald-100/90 bg-white/10 px-2.5 py-0.5 rounded-md">
+          <span>1. Docs ({confirmedCompanyDocs.length})</span>
+          <span className="text-emerald-300">➔</span>
+          <span className="font-bold text-white">2. AI Bundle</span>
+          <span className="text-emerald-300">➔</span>
+          <span>3. Expenses ({enrichedExpenses.length})</span>
+        </span>
+        <button
+          type="button"
+          onClick={() => refreshAllData(false)}
+          disabled={loading}
+          className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-emerald-100 font-bold inline-flex items-center gap-1 disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+          <span>{loading ? L.syncing : L.syncBtn}</span>
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-11 gap-2 items-center text-xs">
-        <div className="md:col-span-3 bg-white/10 border border-white/15 rounded-lg p-2.5 flex items-start gap-2.5">
-          <span className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center font-extrabold shrink-0">1</span>
-          <div className="min-w-0">
-            <div className="text-[10px] font-extrabold text-emerald-300 uppercase">LIST DOCUMENT ({confirmedCompanyDocs.length} {L.unitSheets})</div>
-            <div className="font-bold truncate">{L.step1Title}</div>
-            <div className="text-[11px] text-emerald-100/80 truncate">{L.step1Sub}</div>
-          </div>
-        </div>
-        <div className="hidden md:flex md:col-span-1 justify-center text-emerald-300 font-black text-base">➔</div>
-        <div className="md:col-span-3 bg-emerald-400/20 border border-emerald-300/40 rounded-lg p-2.5 flex items-start gap-2.5">
-          <span className="w-6 h-6 rounded-md bg-emerald-300 text-[#0D3A29] flex items-center justify-center font-black shrink-0">2</span>
-          <div className="min-w-0">
-            <div className="text-[10px] font-extrabold text-emerald-200 uppercase">AI AUTO-MATCHING ENGINE</div>
-            <div className="font-bold truncate">{L.step2Title}</div>
-            <div className="text-[11px] text-emerald-100/80 truncate">{L.step2Sub}</div>
-          </div>
-        </div>
-        <div className="hidden md:flex md:col-span-1 justify-center text-emerald-300 font-black text-base">➔</div>
-        <div className="md:col-span-3 bg-white/10 border border-white/15 rounded-lg p-2.5 flex items-start gap-2.5">
-          <span className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center font-extrabold shrink-0">3</span>
-          <div className="min-w-0">
-            <div className="text-[10px] font-extrabold text-emerald-300 uppercase">LIST EXPENSE ({enrichedExpenses.length} {L.unitItems})</div>
-            <div className="font-bold truncate">{L.step3Title}</div>
-            <div className="text-[11px] text-emerald-100/80 truncate">{L.step3Sub}</div>
-          </div>
-        </div>
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          onClick={() => setActiveMenu('documents')}
+          className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'documents' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
+        >
+          <span>{L.pendingDocsNav} ({documents.filter(d => d.status === 'Pending').length})</span>
+          <ArrowRight className="w-3 h-3" />
+        </button>
+        <button
+          onClick={() => setActiveMenu('settlements')}
+          className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'settlements' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
+        >
+          <span>{L.pendingClaimsNav} ({submittedSets.length})</span>
+          <ArrowRight className="w-3 h-3" />
+        </button>
+        <button
+          onClick={() => { setActiveMenu('payments'); setActivePayExpId(null); }}
+          className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'payments' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
+        >
+          <span>{L.waitingPayNav} ({waitingPays.length})</span>
+          <ArrowRight className="w-3 h-3" />
+        </button>
       </div>
     </div>
   );
@@ -968,9 +1043,14 @@ export default function AdminModule() {
               align: 'right',
               nowrap: true,
               render: d => (
-                <span className="font-extrabold text-slate-900">
-                  {d.currency || 'THB'} {Number(d.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                </span>
+                <div>
+                  <div className="font-extrabold text-slate-900">
+                    {d.currency || 'THB'} {Number(d.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  </div>
+                  {Array.isArray(d.items) && d.items.length > 0 && (
+                    <div className="text-[10px] font-bold text-teal-700">{d.items.length} items</div>
+                  )}
+                </div>
               )
             },
             {
@@ -1052,17 +1132,29 @@ export default function AdminModule() {
                         setReReadingAi(true);
                         const res = await reExtractSlip(inspectingDoc);
                         if (res?.ok) {
+                          const newCurr = String(res.currency || docEditForm.OriginalCurrency || 'THB').toUpperCase().trim();
+                          const rawAmt = res.amount > 0 ? Number(res.amount) : Number(docEditForm.OriginalAmount || 0);
+                          const rate = newCurr === 'THB' ? 1 : (Number(docEditForm.ExchangeRateUsed) > 1 ? Number(docEditForm.ExchangeRateUsed) : (newCurr === 'USD' ? 34.5 : 1));
+                          const thbAmt = newCurr === 'THB' ? rawAmt : Math.round(rawAmt * rate * 100) / 100;
+
                           setDocEditForm(prev => ({
                             ...prev,
                             DocType: res.docType || prev.DocType,
                             DocDate: res.paymentDate || prev.DocDate,
                             PartnerName: res.payeeName || prev.PartnerName,
                             RefNo: res.refNo || prev.RefNo,
-                            Amount: res.amount > 0 ? res.amount : prev.Amount,
+                            OriginalCurrency: newCurr,
+                            OriginalAmount: rawAmt,
+                            ExchangeRateUsed: rate,
+                            Currency: 'THB',
+                            Amount: thbAmt,
                             VAT: res.vat !== undefined ? res.vat : prev.VAT,
                             WHT: res.wht !== undefined ? res.wht : prev.WHT,
                             ItemSummary: res.memo || prev.ItemSummary
                           }));
+                          if (Array.isArray(res.items) && res.items.length > 0) {
+                            setDocItemsList(res.items);
+                          }
                           if (res.templateRemark) {
                             notify(`📌 เงื่อนไขเทมเพลต: ${res.templateRemark}`, 'warning');
                           }
@@ -1120,6 +1212,59 @@ export default function AdminModule() {
                   </datalist>
                 </div>
 
+                {/* Foreign Currency -> THB Conversion Box */}
+                {docEditForm.OriginalCurrency && docEditForm.OriginalCurrency !== 'THB' && (
+                  <div className="p-3 rounded-xl bg-sky-50/90 border border-sky-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-sky-900">{L.fxBoxTitle}</span>
+                      <span className="px-2 py-0.5 rounded bg-sky-200/80 text-sky-950 font-mono font-bold text-[10px]">
+                        {docEditForm.OriginalCurrency} ➔ THB
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="text-[11px] font-bold text-sky-800">{L.fxOrigLabel} ({docEditForm.OriginalCurrency})</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={docEditForm.OriginalAmount}
+                          onChange={e => {
+                            const orig = Number(e.target.value);
+                            const thb = Math.round(orig * (Number(docEditForm.ExchangeRateUsed) || 1) * 100) / 100;
+                            setDocEditForm({ ...docEditForm, OriginalAmount: orig, Amount: thb });
+                          }}
+                          className="w-full mt-1 px-2.5 py-1.5 border border-sky-300 rounded-lg bg-white font-bold text-slate-800"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-sky-800">{L.fxRateLabel}</label>
+                        <input
+                          type="number"
+                          step="0.0001"
+                          value={docEditForm.ExchangeRateUsed}
+                          onChange={e => {
+                            const rate = Number(e.target.value);
+                            const thb = Math.round((Number(docEditForm.OriginalAmount) || 0) * rate * 100) / 100;
+                            setDocEditForm({ ...docEditForm, ExchangeRateUsed: rate, Amount: thb });
+                          }}
+                          className="w-full mt-1 px-2.5 py-1.5 border border-sky-300 rounded-lg bg-white font-bold text-sky-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-emerald-800">{L.fxThbLabel}</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={docEditForm.Amount}
+                          onChange={e => setDocEditForm({ ...docEditForm, Amount: Number(e.target.value) })}
+                          className="w-full mt-1 px-2.5 py-1.5 border-2 border-emerald-500 rounded-lg bg-white font-black text-emerald-800"
+                        />
+                      </div>
+                    </div>
+                    <div className="text-[10.5px] text-sky-800/80">{L.fxApplyNote}</div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="font-bold text-slate-600">{L.refNoLabel}</label>
@@ -1131,7 +1276,7 @@ export default function AdminModule() {
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-slate-600">{L.totalAmountLabel} ({docEditForm.Currency})</label>
+                    <label className="font-bold text-slate-600">{L.totalAmountLabel} (THB)</label>
                     <input
                       type="number"
                       step="0.01"
@@ -1144,7 +1289,7 @@ export default function AdminModule() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="font-bold text-slate-600">VAT</label>
+                    <label className="font-bold text-slate-600">VAT (THB)</label>
                     <input
                       type="number"
                       step="0.01"
@@ -1154,7 +1299,7 @@ export default function AdminModule() {
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-slate-600">WHT</label>
+                    <label className="font-bold text-slate-600">WHT (THB)</label>
                     <input
                       type="number"
                       step="0.01"
@@ -1163,6 +1308,148 @@ export default function AdminModule() {
                       className="w-full mt-1 px-3 py-2 border rounded-lg bg-white"
                     />
                   </div>
+                </div>
+
+                {/* Line Items Table -> TD_AccountingDocument_Items & MD_Item */}
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-extrabold text-slate-800">
+                      {L.itemsSecTitle} ({docItemsList.length})
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {docItemsList.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const sumItems = Math.round(docItemsList.reduce((s, x) => s + (Number(x.documentAmount) || 0), 0) * 100) / 100;
+                            setDocEditForm(prev => ({
+                              ...prev,
+                              Amount: sumItems,
+                              ItemSummary: docItemsList.map(x => x.itemName).filter(Boolean).join(', ')
+                            }));
+                          }}
+                          className="px-2 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-[10.5px]"
+                        >
+                          {L.itemsSumToHeaderBtn}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setDocItemsList(prev => [
+                          ...prev,
+                          {
+                            itemId: `${inspectingDoc.id}-${prev.length + 1}`,
+                            itemName: '',
+                            category: 'Office Supplies',
+                            accountCode: '',
+                            quantity: 1,
+                            unitPrice: 0,
+                            documentAmount: 0,
+                            notes: '',
+                            masterItemId: ''
+                          }
+                        ])}
+                        className="px-2.5 py-1 rounded bg-[#0D3A29] hover:bg-[#15523B] text-white font-bold text-[10.5px]"
+                      >
+                        {L.itemsAddBtn}
+                      </button>
+                    </div>
+                  </div>
+
+                  {docItemsList.length === 0 ? (
+                    <div className="p-2.5 rounded-lg bg-white border border-dashed border-slate-300 text-[11px] text-slate-500 text-center">
+                      {L.itemsEmptyHint}
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto bg-white rounded-lg border border-slate-200">
+                      <table className="w-full text-[11px] text-left">
+                        <thead className="bg-slate-100 text-slate-700 font-bold border-b">
+                          <tr>
+                            <th className="py-1.5 px-2">{L.itemsColName}</th>
+                            <th className="py-1.5 px-2 w-24">{L.itemsColCat}</th>
+                            <th className="py-1.5 px-1.5 text-right w-14">{L.itemsColQty}</th>
+                            <th className="py-1.5 px-1.5 text-right w-20">{L.itemsColPrice}</th>
+                            <th className="py-1.5 px-1.5 text-right w-20">{L.itemsColAmt}</th>
+                            <th className="py-1.5 px-1 w-7"></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {docItemsList.map((it, idx) => (
+                            <tr key={idx}>
+                              <td className="p-1">
+                                <input
+                                  type="text"
+                                  value={it.itemName}
+                                  placeholder="ชื่อสินค้า..."
+                                  onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, itemName: e.target.value, masterItemId: '' } : rowItem))}
+                                  className="w-full px-1.5 py-1 border rounded bg-white font-semibold"
+                                />
+                                {it.masterItemId && (
+                                  <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-teal-50 text-teal-800 font-mono text-[9.5px] font-bold">
+                                    ✓ {it.masterItemId}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-1">
+                                <input
+                                  type="text"
+                                  value={it.category}
+                                  onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, category: e.target.value } : rowItem))}
+                                  className="w-full px-1.5 py-1 border rounded bg-white"
+                                />
+                              </td>
+                              <td className="p-1">
+                                <input
+                                  type="number"
+                                  step="1"
+                                  value={it.quantity}
+                                  onChange={e => {
+                                    const q = Number(e.target.value) || 0;
+                                    setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, quantity: q, documentAmount: Math.round(q * (Number(rowItem.unitPrice) || 0) * 100) / 100 } : rowItem));
+                                  }}
+                                  className="w-full px-1 py-1 border rounded text-right bg-white"
+                                />
+                              </td>
+                              <td className="p-1">
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  value={it.unitPrice}
+                                  onChange={e => {
+                                    const up = Number(e.target.value) || 0;
+                                    setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, unitPrice: up, documentAmount: Math.round((Number(rowItem.quantity) || 1) * up * 100) / 100 } : rowItem));
+                                  }}
+                                  className="w-full px-1 py-1 border rounded text-right bg-white"
+                                />
+                              </td>
+                              <td className="p-1">
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  value={it.documentAmount}
+                                  onChange={e => {
+                                    const da = Number(e.target.value) || 0;
+                                    setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, documentAmount: da } : rowItem));
+                                  }}
+                                  className="w-full px-1 py-1 border rounded text-right font-bold text-emerald-800 bg-white"
+                                />
+                              </td>
+                              <td className="p-1 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => setDocItemsList(prev => prev.filter((_, i) => i !== idx))}
+                                  className="text-rose-500 hover:text-rose-700 font-bold px-1"
+                                  title="ลบรายการ"
+                                >
+                                  ✕
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -1889,16 +2176,20 @@ export default function AdminModule() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-extrabold text-slate-900">{L.ceHeader}</h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
-                🤖 AI Document-to-Expense Auto-Matching
-              </span>
-            </div>
+            <h1 className="text-xl font-extrabold text-slate-900">{L.ceHeader}</h1>
             <p className="text-xs text-slate-500 mt-0.5">{L.ceSub}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => refreshAllData(false)}
+              disabled={loading}
+              className="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>{loading ? L.syncing : L.syncBtn}</span>
+            </button>
             <button
               type="button"
               onClick={() => setShowAiInbox(!showAiInbox)}
@@ -1917,15 +2208,13 @@ export default function AdminModule() {
             <button
               type="button"
               onClick={() => { setCreatingFromDoc(null); setCreatingDirect(true); }}
-              className="px-4 py-2.5 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm"
+              className="px-4 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm"
             >
               <PlusCircle className="w-4 h-4 text-emerald-300" />
               <span>{L.createCeBtn}</span>
             </button>
           </div>
         </div>
-
-        <AdminFlowBanner />
 
         {showAiInbox && (
           <div className="rounded-xl border-2 border-amber-400 bg-amber-50/50 p-4 space-y-2.5">
@@ -1970,65 +2259,49 @@ export default function AdminModule() {
 
         {companyTab === 'EXPENSES' ? (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div
                 onClick={() => setBucketFilter('ALL')}
-                className={`p-4 rounded-xl bg-white cursor-pointer transition border ${bucketFilter === 'ALL' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-slate-200 hover:shadow-sm'}`}
+                className={`p-3.5 rounded-xl bg-white cursor-pointer transition border ${bucketFilter === 'ALL' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-slate-200 hover:shadow-sm'}`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-slate-700">{L.kpiAllTitle}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">All Expenses</span>
-                </div>
-                <div className="flex items-baseline justify-between mt-2.5">
+                <div className="text-xs font-bold text-slate-500">{L.ceCardAll}</div>
+                <div className="flex items-baseline justify-between mt-1.5">
                   <span className="text-2xl font-black text-slate-900">{baseForKpi.length}</span>
                   <span className="text-sm font-extrabold text-[#0D3A29]">฿ {sumGross(baseForKpi).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                 </div>
-                <div className="text-[11px] text-slate-400 mt-1">{L.kpiAllFoot}</div>
-              </div>
-
-              <div
-                onClick={() => setBucketFilter(bucketFilter === 'CONFIRMED' ? 'ALL' : 'CONFIRMED')}
-                className={`p-4 rounded-xl bg-[#F6FCF8] cursor-pointer transition border ${bucketFilter === 'CONFIRMED' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-emerald-200 hover:shadow-sm'}`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-emerald-800">{L.kpiReadyTitle}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">{L.kpiReadyTag}</span>
-                </div>
-                <div className="flex items-baseline justify-between mt-2.5">
-                  <span className="text-2xl font-black text-emerald-700">{readyList.length}</span>
-                  <span className="text-sm font-extrabold text-emerald-800">฿ {sumGross(readyList).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-                </div>
-                <div className="text-[11px] text-emerald-700/70 mt-1">{L.kpiReadyFoot}</div>
               </div>
 
               <div
                 onClick={() => setBucketFilter(bucketFilter === 'INCOMPLETE' ? 'ALL' : 'INCOMPLETE')}
-                className={`p-4 rounded-xl bg-[#FFFDF8] cursor-pointer transition border ${bucketFilter === 'INCOMPLETE' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-amber-200 hover:shadow-sm'}`}
+                className={`p-3.5 rounded-xl bg-[#FFFDF8] cursor-pointer transition border ${bucketFilter === 'INCOMPLETE' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-amber-200 hover:shadow-sm'}`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-amber-900">{L.kpiIncTitle}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">{L.kpiIncTag}</span>
-                </div>
-                <div className="flex items-baseline justify-between mt-2.5">
+                <div className="text-xs font-bold text-amber-800">{L.ceCardInc}</div>
+                <div className="flex items-baseline justify-between mt-1.5">
                   <span className="text-2xl font-black text-amber-600">{incompleteList.length}</span>
                   <span className="text-sm font-extrabold text-amber-900">฿ {sumGross(incompleteList).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                 </div>
-                <div className="text-[11px] text-amber-800/70 mt-1">{L.kpiIncFoot}</div>
+              </div>
+
+              <div
+                onClick={() => setBucketFilter(bucketFilter === 'CONFIRMED' ? 'ALL' : 'CONFIRMED')}
+                className={`p-3.5 rounded-xl bg-[#F6FCF8] cursor-pointer transition border ${bucketFilter === 'CONFIRMED' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-emerald-200 hover:shadow-sm'}`}
+              >
+                <div className="text-xs font-bold text-emerald-800">{L.ceCardReady}</div>
+                <div className="flex items-baseline justify-between mt-1.5">
+                  <span className="text-2xl font-black text-emerald-700">{readyList.length}</span>
+                  <span className="text-sm font-extrabold text-emerald-800">฿ {sumGross(readyList).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                </div>
               </div>
 
               <div
                 onClick={() => setBucketFilter(bucketFilter === 'SENT_PAID' ? 'ALL' : 'SENT_PAID')}
-                className={`p-4 rounded-xl bg-[#F8F6FF] cursor-pointer transition border ${bucketFilter === 'SENT_PAID' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-purple-200 hover:shadow-sm'}`}
+                className={`p-3.5 rounded-xl bg-[#F8F6FF] cursor-pointer transition border ${bucketFilter === 'SENT_PAID' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-purple-200 hover:shadow-sm'}`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-purple-900">{L.kpiPaidTitle}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold">Payments</span>
-                </div>
-                <div className="flex items-baseline justify-between mt-2.5">
+                <div className="text-xs font-bold text-purple-800">{L.ceCardPaid}</div>
+                <div className="flex items-baseline justify-between mt-1.5">
                   <span className="text-2xl font-black text-purple-700">{sentPaidList.length}</span>
                   <span className="text-sm font-extrabold text-purple-900">฿ {sumGross(sentPaidList).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                 </div>
-                <div className="text-[11px] text-purple-800/70 mt-1">{L.kpiPaidFoot}</div>
               </div>
             </div>
 
