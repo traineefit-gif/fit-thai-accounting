@@ -638,13 +638,14 @@ export default function AdminModule() {
     const existingItems = Array.isArray(doc.items) && doc.items.length > 0
       ? doc.items.map((it, idx) => ({
           itemId: it.itemId || `${doc.id}-${idx + 1}`,
+          productId: it.productId || '',
           itemName: it.itemName || '',
           category: it.category || 'Others',
-          accountCode: it.accountCode || '',
+          accountCode: it.accountCode && it.accountCode !== 'None' ? it.accountCode : '',
           quantity: Number(it.quantity) || 1,
           unitPrice: Number(it.unitPrice) || 0,
           documentAmount: Number(it.documentAmount) || 0,
-          notes: it.notes || '',
+          notes: it.notes && it.notes !== 'None' ? it.notes : '',
           masterItemId: it.masterItemId || ''
         }))
       : [];
@@ -1339,6 +1340,7 @@ export default function AdminModule() {
                           ...prev,
                           {
                             itemId: `${inspectingDoc.id}-${prev.length + 1}`,
+                            productId: '',
                             itemName: '',
                             category: 'Office Supplies',
                             accountCode: '',
@@ -1365,8 +1367,8 @@ export default function AdminModule() {
                       <table className="w-full text-[11px] text-left">
                         <thead className="bg-slate-100 text-slate-700 font-bold border-b">
                           <tr>
-                            <th className="py-1.5 px-2">{L.itemsColName}</th>
-                            <th className="py-1.5 px-2 w-24">{L.itemsColCat}</th>
+                            <th className="py-1.5 px-2">{L.itemsColName} / Notes</th>
+                            <th className="py-1.5 px-2 w-28">{L.itemsColCat}</th>
                             <th className="py-1.5 px-1.5 text-right w-14">{L.itemsColQty}</th>
                             <th className="py-1.5 px-1.5 text-right w-20">{L.itemsColPrice}</th>
                             <th className="py-1.5 px-1.5 text-right w-20">{L.itemsColAmt}</th>
@@ -1375,30 +1377,45 @@ export default function AdminModule() {
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {docItemsList.map((it, idx) => (
-                            <tr key={idx}>
-                              <td className="p-1">
+                            <tr key={idx} className="align-top">
+                              <td className="p-1.5 space-y-1">
                                 <input
                                   type="text"
                                   value={it.itemName}
-                                  placeholder="ชื่อสินค้า..."
+                                  placeholder="ชื่อสินค้าหลัก (สำหรับ MD_Item)..."
                                   onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, itemName: e.target.value, masterItemId: '' } : rowItem))}
                                   className="w-full px-1.5 py-1 border rounded bg-white font-semibold"
                                 />
+                                <input
+                                  type="text"
+                                  value={it.notes || ''}
+                                  placeholder="Notes / รุ่น / สเปก..."
+                                  onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, notes: e.target.value } : rowItem))}
+                                  className="w-full px-1.5 py-0.5 border border-slate-200 rounded bg-slate-50 text-[10px] text-slate-600"
+                                />
                                 {it.masterItemId && (
-                                  <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-teal-50 text-teal-800 font-mono text-[9.5px] font-bold">
+                                  <span className="inline-block px-1.5 py-0.2 rounded bg-teal-50 text-teal-800 font-mono text-[9.5px] font-bold">
                                     ✓ {it.masterItemId}
                                   </span>
                                 )}
                               </td>
-                              <td className="p-1">
+                              <td className="p-1.5 space-y-1">
                                 <input
                                   type="text"
                                   value={it.category}
+                                  placeholder="Category"
                                   onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, category: e.target.value } : rowItem))}
                                   className="w-full px-1.5 py-1 border rounded bg-white"
                                 />
+                                <input
+                                  type="text"
+                                  value={it.accountCode || ''}
+                                  placeholder="AccountCode"
+                                  onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, accountCode: e.target.value } : rowItem))}
+                                  className="w-full px-1.5 py-0.5 border border-slate-200 rounded bg-slate-50 text-[10px] text-slate-600"
+                                />
                               </td>
-                              <td className="p-1">
+                              <td className="p-1.5">
                                 <input
                                   type="number"
                                   step="1"
@@ -1410,7 +1427,7 @@ export default function AdminModule() {
                                   className="w-full px-1 py-1 border rounded text-right bg-white"
                                 />
                               </td>
-                              <td className="p-1">
+                              <td className="p-1.5">
                                 <input
                                   type="number"
                                   step="0.01"
@@ -1422,7 +1439,7 @@ export default function AdminModule() {
                                   className="w-full px-1 py-1 border rounded text-right bg-white"
                                 />
                               </td>
-                              <td className="p-1">
+                              <td className="p-1.5">
                                 <input
                                   type="number"
                                   step="0.01"
@@ -1434,7 +1451,7 @@ export default function AdminModule() {
                                   className="w-full px-1 py-1 border rounded text-right font-bold text-emerald-800 bg-white"
                                 />
                               </td>
-                              <td className="p-1 text-center">
+                              <td className="p-1.5 text-center">
                                 <button
                                   type="button"
                                   onClick={() => setDocItemsList(prev => prev.filter((_, i) => i !== idx))}
