@@ -654,6 +654,27 @@ export default function AdminModule() {
         }))
       : [];
     setDocItemsList(existingItems);
+
+    // Auto-extract line items immediately when opening a document that has 0 line items yet
+    if (existingItems.length === 0 && doc.fileUrl && doc.fy && doc.row) {
+      setReReadingAi(true);
+      reExtractSlip(doc)
+        .then(res => {
+          if (res?.ok && Array.isArray(res.items) && res.items.length > 0) {
+            const autoItems = res.items.map((it, idx) => ({
+              ...it,
+              itemId: it.itemId || `${doc.id}-${idx + 1}`,
+              accountCode: cleanStrField(it.accountCode),
+              notes: cleanStrField(it.notes),
+              masterItemId: cleanStrField(it.masterItemId)
+            }));
+            setDocItemsList(autoItems);
+            setDocuments(prev => prev.map(d => d.id === doc.id ? { ...d, items: autoItems } : d));
+          }
+        })
+        .catch(() => {})
+        .finally(() => setReReadingAi(false));
+    }
   };
 
   const handleConfirmDocument = async () => {
@@ -1369,8 +1390,13 @@ export default function AdminModule() {
                   </div>
 
                   {docItemsList.length === 0 ? (
-                    <div className="p-2.5 rounded-lg bg-white border border-dashed border-slate-300 text-[11px] text-slate-500 text-center">
-                      {L.itemsEmptyHint}
+                    <div className="p-3 rounded-lg bg-white border border-dashed border-slate-300 text-[11px] text-slate-500 text-center">
+                      {reReadingAi ? (
+                        <span className="inline-flex items-center gap-1.5 font-bold text-indigo-700">
+                          <Sparkles className="w-3.5 h-3.5 animate-spin" />
+                          <span>🤖 AI กำลังดึงรายการสินค้าย่อยจากบิลให้อัตโนมัติ...</span>
+                        </span>
+                      ) : L.itemsEmptyHint}
                     </div>
                   ) : (
                     <div className="space-y-2">
