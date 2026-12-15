@@ -133,6 +133,9 @@ const UI_TXT = {
     pcBalTitle: '💰 เงินสดย่อยคงเหลือในมือตอนนี้',
     pcBalTag: 'คงเหลือล่าสุด',
     pcBalSub: 'ยอดเงินจริงที่เหลืออยู่ (จากแถวล่าสุดในชีต)',
+    pcOutTitle: '📤 จ่ายออกไป',
+    pcOutTag: 'Out',
+    pcOutSub: 'รวมจ่าย {count} รายการ',
     pcQuickLabel: '⚡ บันทึกด่วน:',
     pcQuickMaid: '🧹 ค่าแม่บ้าน',
     pcQuickOffice: '🛒 อุปกรณ์ออฟฟิศ',
@@ -279,6 +282,9 @@ const UI_TXT = {
     pcBalTitle: '💰 Current Cash on Hand',
     pcBalTag: 'Latest Balance',
     pcBalSub: 'Actual cash remaining (from latest sheet entry)',
+    pcOutTitle: '📤 Total Outflow',
+    pcOutTag: 'Out',
+    pcOutSub: '{count} expense entries',
     pcQuickLabel: '⚡ Quick Entry:',
     pcQuickMaid: '🧹 Cleaning / Maid',
     pcQuickOffice: '🛒 Office Supplies',
@@ -425,6 +431,9 @@ const UI_TXT = {
     pcBalTitle: '💰 現在の小口現金残高',
     pcBalTag: '最新残高',
     pcBalSub: 'シート最新行の実際の手元残高',
+    pcOutTitle: '📤 出金合計',
+    pcOutTag: 'Out',
+    pcOutSub: '合計 {count} 件の出金',
     pcQuickLabel: '⚡ クイック入力:',
     pcQuickMaid: '🧹 清掃・メイド代',
     pcQuickOffice: '🛒 事務用品',
@@ -2427,18 +2436,27 @@ export default function AdminModule() {
     );
   }
 
-  // 4.5 PETTY CASH (Clean Single-Balance Card + Compact Controls + 3 Languages TH/EN/JP)
+  // 4.5 PETTY CASH (Cash on Hand + Total Outflow + Compact Controls + 3 Languages TH/EN/JP)
   if (activeMenu === 'petty-cash') {
     const pcList = Array.isArray(pettyCash) ? pettyCash : [];
     const latestBalance = pcList.length > 0 ? Number(pcList[pcList.length - 1].balance || 0) : 0;
 
-    const periods = Array.from(new Set(pcList.map(x => String(x.refNo || '').trim()).filter(Boolean))).sort().reverse();
+    const periods = Array.from(
+      new Set(
+        pcList
+          .map(x => String(x.refNo || '').trim())
+          .filter(val => /^\d{6}$/.test(val))
+      )
+    ).sort().reverse();
     const currentMonthRef = periods[0] || new Date().toISOString().slice(0, 7).replace('-', '');
     const activePeriod = pcPeriodFilter === 'INIT' ? currentMonthRef : pcPeriodFilter;
 
     const periodItems = activePeriod === 'ALL'
       ? pcList
-      : pcList.filter(x => String(x.refNo || '') === activePeriod);
+      : pcList.filter(x => String(x.refNo || '').trim() === activePeriod);
+
+    const periodOutItems = periodItems.filter(x => Number(x.outAmount || 0) > 0);
+    const periodOutTotal = periodOutItems.reduce((s, x) => s + Number(x.outAmount || 0), 0);
 
     const pendingPcDocs = documents.filter(d => d.track === 'PETTY_CASH' && !d.expenseId && !d.purchaseId);
 
@@ -2532,9 +2550,9 @@ export default function AdminModule() {
 
     return (
       <div className="space-y-3.5">
-        {/* Compact Top Bar: Title + Single Cash-on-Hand Card + Action Buttons */}
+        {/* Top Bar: Title + 2 Balanced Cards (Cash on Hand + Outflow) + Action Buttons */}
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-5">
+          <div className="flex flex-wrap items-center gap-4">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-xl font-extrabold text-slate-900">{L.pcTitle}</h1>
@@ -2545,17 +2563,34 @@ export default function AdminModule() {
               <p className="text-xs text-slate-500 mt-0.5">{L.pcSub}</p>
             </div>
 
-            <div className="h-10 w-px bg-slate-200 hidden md:block" />
+            <div className="h-12 w-px bg-slate-200 hidden xl:block" />
 
-            {/* Single Accurate Balance Display */}
-            <div className="flex items-center gap-3 px-4 py-2 rounded-xl bg-[#F6FCF8] border-2 border-[#0D3A29]">
-              <div>
+            {/* 2 Balanced Cards: Current Cash on Hand + Outflow for Selected Period */}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="px-4 py-2 rounded-xl bg-[#F6FCF8] border-2 border-[#0D3A29]">
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-extrabold text-slate-700">{L.pcBalTitle}</span>
                   <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">{L.pcBalTag}</span>
                 </div>
-                <div className="text-2xl font-black text-[#0D3A29] leading-tight mt-0.5">
+                <div className="text-xl font-black text-[#0D3A29] leading-tight mt-0.5">
                   ฿ {latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+              </div>
+
+              <div className="px-4 py-2 rounded-xl bg-[#FFFDF8] border border-amber-300">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-extrabold text-amber-900">
+                    {L.pcOutTitle} ({formatPeriodLabel(activePeriod)})
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">{L.pcOutTag}</span>
+                </div>
+                <div className="flex items-baseline gap-2.5 mt-0.5">
+                  <span className="text-xl font-black text-amber-700 leading-tight">
+                    - ฿ {periodOutTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                  <span className="text-[11px] font-semibold text-amber-800/80">
+                    ({L.pcOutSub.replace('{count}', periodOutItems.length)})
+                  </span>
                 </div>
               </div>
             </div>
