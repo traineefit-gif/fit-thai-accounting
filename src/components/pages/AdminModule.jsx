@@ -635,18 +635,22 @@ export default function AdminModule() {
       ItemSummary: doc.description || ''
     });
 
+    const cleanStrField = (v) => {
+      const s = String(v || '').trim();
+      return s === 'None' ? '' : s;
+    };
     const existingItems = Array.isArray(doc.items) && doc.items.length > 0
       ? doc.items.map((it, idx) => ({
           itemId: it.itemId || `${doc.id}-${idx + 1}`,
-          productId: it.productId || '',
-          itemName: it.itemName || '',
-          category: it.category || 'Others',
-          accountCode: it.accountCode && it.accountCode !== 'None' ? it.accountCode : '',
+          productId: cleanStrField(it.productId),
+          itemName: cleanStrField(it.itemName),
+          category: cleanStrField(it.category) || 'Others',
+          accountCode: cleanStrField(it.accountCode),
           quantity: Number(it.quantity) || 1,
           unitPrice: Number(it.unitPrice) || 0,
           documentAmount: Number(it.documentAmount) || 0,
-          notes: it.notes && it.notes !== 'None' ? it.notes : '',
-          masterItemId: it.masterItemId || ''
+          notes: cleanStrField(it.notes),
+          masterItemId: cleanStrField(it.masterItemId)
         }))
       : [];
     setDocItemsList(existingItems);
@@ -1154,7 +1158,13 @@ export default function AdminModule() {
                             ItemSummary: res.memo || prev.ItemSummary
                           }));
                           if (Array.isArray(res.items) && res.items.length > 0) {
-                            setDocItemsList(res.items);
+                            setDocItemsList(res.items.map((it, idx) => ({
+                              ...it,
+                              itemId: it.itemId || `${inspectingDoc.id}-${idx + 1}`,
+                              accountCode: it.accountCode && it.accountCode !== 'None' ? it.accountCode : '',
+                              notes: it.notes && it.notes !== 'None' ? it.notes : '',
+                              masterItemId: it.masterItemId && it.masterItemId !== 'None' ? it.masterItemId : ''
+                            })));
                           }
                           if (res.templateRemark) {
                             notify(`📌 เงื่อนไขเทมเพลต: ${res.templateRemark}`, 'warning');
@@ -1363,108 +1373,108 @@ export default function AdminModule() {
                       {L.itemsEmptyHint}
                     </div>
                   ) : (
-                    <div className="overflow-x-auto bg-white rounded-lg border border-slate-200">
-                      <table className="w-full text-[11px] text-left">
-                        <thead className="bg-slate-100 text-slate-700 font-bold border-b">
-                          <tr>
-                            <th className="py-1.5 px-2">{L.itemsColName} / Notes</th>
-                            <th className="py-1.5 px-2 w-28">{L.itemsColCat}</th>
-                            <th className="py-1.5 px-1.5 text-right w-14">{L.itemsColQty}</th>
-                            <th className="py-1.5 px-1.5 text-right w-20">{L.itemsColPrice}</th>
-                            <th className="py-1.5 px-1.5 text-right w-20">{L.itemsColAmt}</th>
-                            <th className="py-1.5 px-1 w-7"></th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {docItemsList.map((it, idx) => (
-                            <tr key={idx} className="align-top">
-                              <td className="p-1.5 space-y-1">
-                                <input
-                                  type="text"
-                                  value={it.itemName}
-                                  placeholder="ชื่อสินค้าหลัก (สำหรับ MD_Item)..."
-                                  onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, itemName: e.target.value, masterItemId: '' } : rowItem))}
-                                  className="w-full px-1.5 py-1 border rounded bg-white font-semibold"
-                                />
-                                <input
-                                  type="text"
-                                  value={it.notes || ''}
-                                  placeholder="Notes / รุ่น / สเปก..."
-                                  onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, notes: e.target.value } : rowItem))}
-                                  className="w-full px-1.5 py-0.5 border border-slate-200 rounded bg-slate-50 text-[10px] text-slate-600"
-                                />
-                                {it.masterItemId && (
-                                  <span className="inline-block px-1.5 py-0.2 rounded bg-teal-50 text-teal-800 font-mono text-[9.5px] font-bold">
-                                    ✓ {it.masterItemId}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="p-1.5 space-y-1">
-                                <input
-                                  type="text"
-                                  value={it.category}
-                                  placeholder="Category"
-                                  onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, category: e.target.value } : rowItem))}
-                                  className="w-full px-1.5 py-1 border rounded bg-white"
-                                />
-                                <input
-                                  type="text"
-                                  value={it.accountCode || ''}
-                                  placeholder="AccountCode"
-                                  onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, accountCode: e.target.value } : rowItem))}
-                                  className="w-full px-1.5 py-0.5 border border-slate-200 rounded bg-slate-50 text-[10px] text-slate-600"
-                                />
-                              </td>
-                              <td className="p-1.5">
-                                <input
-                                  type="number"
-                                  step="1"
-                                  value={it.quantity}
-                                  onChange={e => {
-                                    const q = Number(e.target.value) || 0;
-                                    setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, quantity: q, documentAmount: Math.round(q * (Number(rowItem.unitPrice) || 0) * 100) / 100 } : rowItem));
-                                  }}
-                                  className="w-full px-1 py-1 border rounded text-right bg-white"
-                                />
-                              </td>
-                              <td className="p-1.5">
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={it.unitPrice}
-                                  onChange={e => {
-                                    const up = Number(e.target.value) || 0;
-                                    setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, unitPrice: up, documentAmount: Math.round((Number(rowItem.quantity) || 1) * up * 100) / 100 } : rowItem));
-                                  }}
-                                  className="w-full px-1 py-1 border rounded text-right bg-white"
-                                />
-                              </td>
-                              <td className="p-1.5">
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={it.documentAmount}
-                                  onChange={e => {
-                                    const da = Number(e.target.value) || 0;
-                                    setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, documentAmount: da } : rowItem));
-                                  }}
-                                  className="w-full px-1 py-1 border rounded text-right font-bold text-emerald-800 bg-white"
-                                />
-                              </td>
-                              <td className="p-1.5 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => setDocItemsList(prev => prev.filter((_, i) => i !== idx))}
-                                  className="text-rose-500 hover:text-rose-700 font-bold px-1"
-                                  title="ลบรายการ"
-                                >
-                                  ✕
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                    <div className="space-y-2">
+                      {docItemsList.map((it, idx) => (
+                        <div key={idx} className="p-2.5 bg-white rounded-xl border border-slate-200 space-y-2 shadow-xs">
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono font-bold text-[10px] shrink-0">
+                              #{idx + 1}
+                            </span>
+                            <input
+                              type="text"
+                              value={it.itemName}
+                              placeholder="ชื่อสินค้าหลัก (สำหรับ MD_Item)..."
+                              onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, itemName: e.target.value, masterItemId: '' } : rowItem))}
+                              className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-bold text-slate-900 text-xs"
+                            />
+                            {it.masterItemId && it.masterItemId !== 'None' && (
+                              <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 font-mono text-[10px] font-bold shrink-0">
+                                ✓ {it.masterItemId}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setDocItemsList(prev => prev.filter((_, i) => i !== idx))}
+                              className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg font-bold shrink-0"
+                              title="ลบรายการ"
+                            >
+                              ✕
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-12 gap-1.5 text-[11px]">
+                            <div className="col-span-6">
+                              <input
+                                type="text"
+                                value={it.notes && it.notes !== 'None' ? it.notes : ''}
+                                placeholder="Notes / รุ่น / สเปก (เช่น 5 รีม/กล่อง)..."
+                                onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, notes: e.target.value } : rowItem))}
+                                className="w-full px-2 py-1 border border-slate-200 rounded-lg bg-slate-50 text-slate-700"
+                              />
+                            </div>
+                            <div className="col-span-4">
+                              <input
+                                type="text"
+                                value={it.category && it.category !== 'None' ? it.category : ''}
+                                placeholder={L.itemsColCat}
+                                onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, category: e.target.value } : rowItem))}
+                                className="w-full px-2 py-1 border border-slate-200 rounded-lg bg-white text-slate-700"
+                              />
+                            </div>
+                            <div className="col-span-2">
+                              <input
+                                type="text"
+                                value={it.accountCode && it.accountCode !== 'None' ? it.accountCode : ''}
+                                placeholder="Code"
+                                onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, accountCode: e.target.value } : rowItem))}
+                                className="w-full px-1.5 py-1 border border-slate-200 rounded-lg bg-slate-50 text-slate-600 text-center"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                            <div>
+                              <label className="text-[10px] font-bold text-slate-500 block">{L.itemsColQty}</label>
+                              <input
+                                type="number"
+                                step="1"
+                                value={it.quantity}
+                                onChange={e => {
+                                  const q = Number(e.target.value) || 0;
+                                  setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, quantity: q, documentAmount: Math.round(q * (Number(rowItem.unitPrice) || 0) * 100) / 100 } : rowItem));
+                                }}
+                                className="w-full mt-0.5 px-2 py-1 border border-slate-200 rounded-lg text-right bg-white font-semibold"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[10px] font-bold text-slate-500 block">{L.itemsColPrice}</label>
+                              <input
+                                type="number"
+                                step="0.01"
+                                value={it.unitPrice}
+                                onChange={e => {
+                                  const up = Number(e.target.value) || 0;
+                                  setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, unitPrice: up, documentAmount: Math.round((Number(rowItem.quantity) || 1) * up * 100) / 100 } : rowItem));
+                                }}
+                                className="w-full mt-0.5 px-2 py-1 border border-slate-200 rounded-lg text-right bg-white font-semibold"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[10px] font-bold text-emerald-800 block">{L.itemsColAmt} (THB)</label>
+                              <input
+                                type="number"
+                                step="0.01"
+                                value={it.documentAmount}
+                                onChange={e => {
+                                  const da = Number(e.target.value) || 0;
+                                  setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, documentAmount: da } : rowItem));
+                                }}
+                                className="w-full mt-0.5 px-2 py-1 border border-emerald-300 rounded-lg text-right font-extrabold text-emerald-800 bg-emerald-50/40"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
