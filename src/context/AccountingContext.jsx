@@ -13,10 +13,11 @@ import {
 import { LABELS } from '../translations';
 
 const AccountingContext = createContext();
-const CACHE_KEY = 'fit_thai_acc_bootstrap_v1';
+const CACHE_KEY = 'fit_thai_acc_bootstrap_v2';
 
 function readCachedBootstrap() {
   try {
+    localStorage.removeItem('fit_thai_acc_bootstrap_v1');
     const raw = localStorage.getItem(CACHE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch (e) {
