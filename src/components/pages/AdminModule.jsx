@@ -2405,12 +2405,6 @@ export default function AdminModule() {
                 >
                   {L.pillBuyingPc} ({enrichedExpenses.filter(e => e.originType === 'PETTY_CASH_BUYING').length})
                 </button>
-                <button
-                  onClick={() => setTypeFilter('PETTY_CASH_ADMIN')}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'PETTY_CASH_ADMIN' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                >
-                  {L.pillAdminPc} ({enrichedExpenses.filter(e => e.originType === 'PETTY_CASH_ADMIN').length})
-                </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -2904,7 +2898,7 @@ export default function AdminModule() {
     const periodOutItems = periodItems.filter(x => Number(x.outAmount || 0) > 0);
     const periodOutTotal = periodOutItems.reduce((s, x) => s + Number(x.outAmount || 0), 0);
 
-    const pendingPcDocs = documents.filter(d => d.track === 'PETTY_CASH' && !d.expenseId && !d.purchaseId);
+    const pendingPcDocs = documents.filter(d => d.track === 'PETTY_CASH' && d.pettyCashSubType === 'Admin' && !d.expenseId && !d.purchaseId);
 
     const filteredPc = periodItems.filter(item => {
       const q = pcSearch.trim().toLowerCase();
