@@ -21,19 +21,20 @@ export default function Layout({ children }) {
     { id: 'my-settlements', label: t.mySettlements || 'การเบิกจ่ายของฉัน', icon: FileText, badge: settlements.length, badgeColor: 'bg-emerald-500 text-slate-950' },
   ];
 
-  const pendingDocsCount = (documents || []).filter(d => d.status === 'Pending').length;
+  const pendingCompanyDocsCount = (documents || []).filter(d => d.status === 'Pending' && d.track !== 'STAFF').length;
+  const pendingStaffDocsCount = (documents || []).filter(d => d.status === 'Pending' && d.track === 'STAFF').length;
   const submittedSetsCount = settlements.filter(s => s.status === 'Submitted').length;
   const waitingPayCount = expenses.filter(e => e.status === 'Waiting Payment').length;
 
   const adminMenus = [
-    { id: 'documents', label: t.documents || 'เอกสาร', icon: FolderOpen, badge: pendingDocsCount, badgeColor: 'bg-amber-400 text-slate-950' },
-    { id: 'settlements', label: t.settlements || 'การเบิกจ่าย', icon: Layers, badge: submittedSetsCount, badgeColor: 'bg-amber-400 text-slate-950' },
-    { id: 'all-staff-expenses', label: t.allStaffExpenses || 'ค่าใช้จ่ายพนักงานทั้งหมด', icon: Users },
-    { id: 'company-expenses', label: t.companyExpenses || 'ค่าใช้จ่ายบริษัท', icon: Building2 },
-    { id: 'petty-cash', label: t.pettyCash || 'เงินสดย่อย', icon: Wallet },
-    { id: 'payments', label: t.payments || 'การชำระเงิน', icon: CreditCard, badge: waitingPayCount, badgeColor: 'bg-amber-400 text-slate-950' },
-    { id: 'summary', label: t.summary || 'สรุป', icon: BarChart3 },
-    { id: 'settings', label: t.settings || 'การจัดการ', icon: Settings },
+    { id: 'company-documents', label: t.companyDocuments || 'Company Documents', icon: FolderOpen, badge: pendingCompanyDocsCount, badgeColor: 'bg-amber-400 text-slate-950' },
+    { id: 'staff-documents', label: t.staffDocuments || 'Staff Documents', icon: Users, badge: pendingStaffDocsCount, badgeColor: 'bg-amber-400 text-slate-950' },
+    { id: 'settlements', label: t.settlements || 'Settlements', icon: Layers, badge: submittedSetsCount, badgeColor: 'bg-amber-400 text-slate-950' },
+    { id: 'company-expenses', label: t.companyExpenses || 'Company Expenses', icon: Building2 },
+    { id: 'payments', label: t.payments || 'Payments', icon: CreditCard, badge: waitingPayCount, badgeColor: 'bg-amber-400 text-slate-950' },
+    { id: 'petty-cash', label: t.pettyCash || 'Petty Cash', icon: Wallet },
+    { id: 'summary', label: t.summary || 'Summary', icon: BarChart3 },
+    { id: 'settings', label: t.settings || 'Settings & Master', icon: Settings },
   ];
 
   const allMenus = [...staffMenus, ...adminMenus];

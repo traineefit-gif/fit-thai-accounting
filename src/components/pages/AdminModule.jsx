@@ -939,10 +939,17 @@ export default function AdminModule() {
 
       <div className="flex flex-wrap gap-1.5">
         <button
-          onClick={() => setActiveMenu('documents')}
-          className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'documents' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
+          onClick={() => setActiveMenu('company-documents')}
+          className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'company-documents' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
         >
-          <span>{L.pendingDocsNav} ({documents.filter(d => d.status === 'Pending').length})</span>
+          <span>{t.companyDocuments || 'Company Docs'} ({documents.filter(d => d.status === 'Pending' && d.track !== 'STAFF').length})</span>
+          <ArrowRight className="w-3 h-3" />
+        </button>
+        <button
+          onClick={() => setActiveMenu('staff-documents')}
+          className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'staff-documents' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
+        >
+          <span>{t.staffDocuments || 'Staff Docs'} ({documents.filter(d => d.status === 'Pending' && d.track === 'STAFF').length})</span>
           <ArrowRight className="w-3 h-3" />
         </button>
         <button
@@ -963,14 +970,19 @@ export default function AdminModule() {
     </div>
   );
 
-  // 1. DOCUMENTS
-  if (activeMenu === 'documents') {
-    const pendingList = documents.filter(d => d.status === 'Pending');
-    const confirmedList = documents.filter(d => d.status === 'Confirmed');
+  // 1. DOCUMENTS (Separated into Company Documents & Staff Documents)
+  if (['documents', 'company-documents', 'staff-documents', 'all-staff-expenses'].includes(activeMenu)) {
+    const isStaffDocMenu = activeMenu === 'staff-documents' || activeMenu === 'all-staff-expenses';
+    const trackScopedDocs = isStaffDocMenu
+      ? documents.filter(d => d.track === 'STAFF')
+      : documents.filter(d => d.track !== 'STAFF');
+
+    const pendingList = trackScopedDocs.filter(d => d.status === 'Pending');
+    const confirmedList = trackScopedDocs.filter(d => d.status === 'Confirmed');
     const baseDocs = docTab === 'PENDING' ? pendingList : confirmedList;
 
     const filteredDocs = baseDocs.filter(d => {
-      if (docTrackFilter !== 'ALL' && d.track !== docTrackFilter) return false;
+      if (!isStaffDocMenu && docTrackFilter !== 'ALL' && d.track !== docTrackFilter) return false;
       const q = docSearch.trim().toLowerCase();
       if (q) {
         const hay = [d.id, d.supplier, d.description, d.fileName, d.invoiceNo, d.staffName].join(' ').toLowerCase();
@@ -1011,16 +1023,21 @@ export default function AdminModule() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <select
-              value={docTrackFilter}
-              onChange={e => setDocTrackFilter(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold"
-            >
-              <option value="ALL">{L.filterAll} ({baseDocs.length})</option>
-              <option value="COMPANY">{L.filterCompany} ({baseDocs.filter(d => d.track === 'COMPANY').length})</option>
-              <option value="STAFF">{L.filterStaff} ({baseDocs.filter(d => d.track === 'STAFF').length})</option>
-              <option value="PETTY_CASH">{L.filterPetty} ({baseDocs.filter(d => d.track === 'PETTY_CASH').length})</option>
-            </select>
+            {isStaffDocMenu ? (
+              <span className="px-3 py-1.5 rounded-lg bg-purple-100 text-purple-900 font-extrabold">
+                ฿ {filteredDocs.reduce((s, d) => s + Number(d.amountThb || d.amount || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            ) : (
+              <select
+                value={docTrackFilter}
+                onChange={e => setDocTrackFilter(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold"
+              >
+                <option value="ALL">{L.filterAll} ({baseDocs.length})</option>
+                <option value="COMPANY">{L.filterCompany} ({baseDocs.filter(d => d.track === 'COMPANY').length})</option>
+                <option value="PETTY_CASH">{L.filterPetty} ({baseDocs.filter(d => d.track === 'PETTY_CASH').length})</option>
+              </select>
+            )}
             <input
               type="search"
               placeholder={L.searchDocPlaceholder}
@@ -1059,7 +1076,10 @@ export default function AdminModule() {
               header: L.colPartnerApplicant,
               render: d => (
                 <div>
-                  <div className="font-bold text-slate-900">{d.supplier || '—'}</div>
+                  <div className="font-bold text-slate-900">
+                    {d.track === 'STAFF' && d.staffName ? <span className="text-purple-800 mr-1.5">[{d.staffName}]</span> : null}
+                    {d.supplier || '—'}
+                  </div>
                   <div className="text-[11px] text-slate-500 truncate max-w-[240px]">{d.description || d.fileName}</div>
                 </div>
               )
