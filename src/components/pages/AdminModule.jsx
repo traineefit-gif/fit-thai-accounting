@@ -2377,31 +2377,51 @@ export default function AdminModule() {
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   onClick={() => setTypeFilter('ALL')}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'ALL' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                  className={`px-3.5 py-1.5 rounded-full font-extrabold border transition ${
+                    typeFilter === 'ALL'
+                      ? 'bg-[#0D3A29] text-white border-[#0D3A29] shadow-sm'
+                      : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                  }`}
                 >
                   {L.pillAll} ({enrichedExpenses.length})
                 </button>
                 <button
                   onClick={() => setTypeFilter('COMPANY_DIRECT')}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'COMPANY_DIRECT' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                  className={`px-3.5 py-1.5 rounded-full font-extrabold border transition ${
+                    typeFilter === 'COMPANY_DIRECT'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                      : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                  }`}
                 >
                   {L.pillCompany} ({enrichedExpenses.filter(e => e.originType === 'COMPANY_DIRECT').length})
                 </button>
                 <button
                   onClick={() => setTypeFilter('STAFF_REIMBURSEMENT')}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'STAFF_REIMBURSEMENT' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                  className={`px-3.5 py-1.5 rounded-full font-extrabold border transition ${
+                    typeFilter === 'STAFF_REIMBURSEMENT'
+                      ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
+                      : 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100'
+                  }`}
                 >
                   {L.pillStaff} ({enrichedExpenses.filter(e => e.originType === 'STAFF_REIMBURSEMENT').length})
                 </button>
                 <button
                   onClick={() => setTypeFilter('PETTY_CASH_SALE')}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'PETTY_CASH_SALE' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                  className={`px-3.5 py-1.5 rounded-full font-extrabold border transition ${
+                    typeFilter === 'PETTY_CASH_SALE'
+                      ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                      : 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100'
+                  }`}
                 >
                   {L.pillSalesPc} ({enrichedExpenses.filter(e => e.originType === 'PETTY_CASH_SALE' || e.originType === 'STAFF_PETTY_CASH').length})
                 </button>
                 <button
                   onClick={() => setTypeFilter('PETTY_CASH_BUYING')}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'PETTY_CASH_BUYING' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                  className={`px-3.5 py-1.5 rounded-full font-extrabold border transition ${
+                    typeFilter === 'PETTY_CASH_BUYING'
+                      ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                      : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                  }`}
                 >
                   {L.pillBuyingPc} ({enrichedExpenses.filter(e => e.originType === 'PETTY_CASH_BUYING').length})
                 </button>
