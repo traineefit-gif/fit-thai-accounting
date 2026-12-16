@@ -12,13 +12,19 @@ import { useAccounting } from '../../context/AccountingContext';
 
 export default function Layout({ children }) {
   const {
-    role, switchRole, lang, setLang, activeMenu, setActiveMenu,
+    role, switchRole, lang, setLang, activeMenu, setActiveMenu, userProfile,
     t, toast, refreshAllData, loading, settlements, expenses, documents
   } = useAccounting();
 
   const staffMenus = [
-    { id: 'my-expenses', label: t.myExpenses || 'ค่าใช้จ่ายของฉัน', icon: Receipt },
-    { id: 'my-settlements', label: t.mySettlements || 'การเบิกจ่ายของฉัน', icon: FileText, badge: settlements.length, badgeColor: 'bg-emerald-500 text-slate-950' },
+    { id: 'my-expenses', label: t.myExpenses || 'เอกสาร', icon: Receipt },
+    { id: 'my-settlements', label: t.mySettlements || 'เบิกจ่าย (Apply)', icon: FileText, badge: settlements.length, badgeColor: 'bg-emerald-500 text-slate-950' },
+    ...(userProfile?.canAccessSalePettyCash
+      ? [{ id: 'my-petty-cash-sale', label: t.myPettyCashSale || 'เงินสดย่อย (Sale)', icon: Wallet }]
+      : []),
+    ...(userProfile?.canAccessBuyingPettyCash
+      ? [{ id: 'my-petty-cash-buying', label: t.myPettyCashBuying || 'เงินสดย่อย (Buying)', icon: Wallet }]
+      : []),
   ];
 
   const pendingCompanyDocsCount = (documents || []).filter(d => d.status === 'Pending' && d.track !== 'STAFF').length;
@@ -99,14 +105,16 @@ export default function Layout({ children }) {
 
         <div className="p-2.5 m-3 rounded-xl bg-black/30 border border-white/10 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-xs shrink-0">
-              TF
+            <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-xs shrink-0 uppercase">
+              {(userProfile?.nickName || userProfile?.name || 'TF').slice(0, 2)}
             </div>
             <div className="truncate">
-              <div className="text-xs font-bold truncate">Trainee Fit</div>
-              <div className="text-[10px] text-emerald-400 flex items-center gap-1">
-                {role === 'admin' ? <ShieldCheck className="w-3 h-3" /> : <UserCheck className="w-3 h-3" />}
-                <span>{role === 'admin' ? 'Admin' : 'Staff'}</span>
+              <div className="text-xs font-bold truncate">{userProfile?.nickName || userProfile?.name || 'Trainee Fit'}</div>
+              <div className="text-[10px] text-emerald-400 flex items-center gap-1 truncate">
+                {role === 'admin' ? <ShieldCheck className="w-3 h-3 shrink-0" /> : <UserCheck className="w-3 h-3 shrink-0" />}
+                <span className="truncate">
+                  {role === 'admin' ? 'Admin' : (userProfile?.department ? `Staff · ${userProfile.department}` : 'Staff')}
+                </span>
               </div>
             </div>
           </div>

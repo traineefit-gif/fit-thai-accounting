@@ -4,7 +4,7 @@
 // ============================================================================
 
 import React, { useState, useRef } from 'react';
-import { Upload, CheckCircle2, ArrowRight, Search, ExternalLink, Receipt, FileText, Loader2, Eye, EyeOff } from 'lucide-react';
+import { Upload, CheckCircle2, ArrowRight, Search, ExternalLink, Receipt, FileText, Loader2, Eye, EyeOff, Wallet, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { DataTable, StatusBadge, Modal } from '../common/SharedUI';
 
@@ -52,7 +52,8 @@ const CLAIM_UI = {
 
 export default function StaffModule() {
   const { 
-    activeMenu, lang, t, documents, settlements, suppliers, uploadingReceipt,
+    activeMenu, lang, t, notify, documents, settlements, suppliers, uploadingReceipt,
+    salesPettyCash, buyingPettyCash, savePettyCashEntry, uploadPettyCashReceipt,
     uploadStaffReceipt, confirmStaffReceipt, submitSettlement 
   } = useAccounting();
 
@@ -66,6 +67,21 @@ export default function StaffModule() {
   const [viewingSet, setViewingSet] = useState(null);
   const [setSearchQuery, setSetSearchQuery] = useState('');
   const [previewingBillDoc, setPreviewingBillDoc] = useState(null);
+  const [pcSearch, setPcSearch] = useState('');
+  const [pcPeriodFilter, setPcPeriodFilter] = useState('INIT');
+  const [pcModalOpen, setPcModalOpen] = useState(false);
+  const [pcEntryType, setPcEntryType] = useState('OUT');
+  const [pcForm, setPcForm] = useState({
+    date: new Date().toISOString().slice(0, 10),
+    amount: '',
+    typeDetail: 'Flash - Delivery fee',
+    refNo: new Date().toISOString().slice(0, 7).replace('-', ''),
+    linkFile: '',
+    memo: ''
+  });
+  const [savingPc, setSavingPc] = useState(false);
+  const [uploadingPcBill, setUploadingPcBill] = useState(false);
+  const pcFileInputRef = useRef(null);
 
   if (activeMenu === 'my-expenses') {
     const staffDocs = documents.filter(d => d.track === 'STAFF');
@@ -808,6 +824,471 @@ export default function StaffModule() {
             </Modal>
           );
         })()}
+      </div>
+    );
+  }
+
+
+  if (activeMenu === 'my-petty-cash-sale' || activeMenu === 'my-petty-cash-buying') {
+    const isBuying = activeMenu === 'my-petty-cash-buying';
+    const rawList = isBuying ? (buyingPettyCash || []) : (salesPettyCash || []);
+    const targetDept = isBuying ? 'BUYING' : 'SALE';
+    const sheetBadge = isBuying ? 'TD_PettyCashBuying' : 'TD_PettyCashSales';
+    const titleLabel = isBuying
+      ? (t.myPettyCashBuying || 'เงินสดย่อย (Buying)')
+      : (t.myPettyCashSale || 'เงินสดย่อย (Sale)');
+
+    const sortedList = [...rawList].sort((a, b) => {
+      const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return Number(b.seqNo || 0) - Number(a.seqNo || 0);
+    });
+
+    const latestBalance = sortedList.length > 0 ? Number(sortedList[0].balance || 0) : 0;
+
+    const getItemYm = (item) => {
+      const d = String(item.date || '').trim();
+      if (/^\d{4}-\d{2}/.test(d)) return d.slice(0, 7);
+      const r = String(item.refNo || '').trim();
+      if (/^\d{6}$/.test(r)) return `${r.slice(0, 4)}-${r.slice(4, 6)}`;
+      return '';
+    };
+
+    const periods = Array.from(new Set(sortedList.map(getItemYm).filter(Boolean))).sort().reverse();
+    const currentMonthRef = periods[0] || new Date().toISOString().slice(0, 7);
+    const activePeriod = pcPeriodFilter === 'INIT' ? currentMonthRef : pcPeriodFilter;
+
+    const periodItems = activePeriod === 'ALL'
+      ? sortedList
+      : sortedList.filter(x => getItemYm(x) === activePeriod);
+
+    const periodOutItems = periodItems.filter(x => Number(x.outAmount || 0) > 0);
+    const periodOutTotal = periodOutItems.reduce((s, x) => s + Number(x.outAmount || 0), 0);
+
+    const filteredItems = periodItems.filter(item => {
+      const q = pcSearch.trim().toLowerCase();
+      if (!q) return true;
+      return [item.seqNo, item.id, item.date, item.typeDetail, item.memo, item.refNo].join(' ').toLowerCase().includes(q);
+    });
+
+    const formatPeriodLabel = (ym) => {
+      if (!ym || ym === 'ALL') return lang === 'EN' ? 'All Periods' : lang === 'JP' ? '全期間' : 'ดูทั้งหมด';
+      const clean = ym.replace('-', '');
+      if (clean.length === 6) {
+        const y = clean.slice(0, 4);
+        const m = parseInt(clean.slice(4, 6), 10);
+        if (lang === 'EN') {
+          const enMonths = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          return `${enMonths[m] || m} ${y}`;
+        }
+        if (lang === 'JP') return `${y}年${m}月`;
+        const thMonths = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        return `${thMonths[m] || m} ${y}`;
+      }
+      return ym;
+    };
+
+    const quickTypes = isBuying
+      ? [
+          { label: '📦 ค่าส่ง Flash / ขนส่ง', val: 'Flash - Delivery fee' },
+          { label: '🚕 ค่าเดินทาง', val: 'Transportation fee' },
+          { label: '🛒 อุปกรณ์แพ็ค / ออฟฟิศ', val: 'Office supplies' },
+          { label: '📝 อื่นๆ', val: 'Other' }
+        ]
+      : [
+          { label: '📦 ค่าส่ง Flash / ขนส่ง', val: 'Flash - Delivery fee' },
+          { label: '🚕 ค่าเดินทางพบลูกค้า', val: 'Transportation fee' },
+          { label: '☕ ค่ารับรอง / เครื่องดื่ม', val: 'Entertainment / Meal' },
+          { label: '📝 อื่นๆ', val: 'Other' }
+        ];
+
+    const openPcModal = (mode, presetType = '') => {
+      setPcEntryType(mode);
+      const dt = new Date().toISOString().slice(0, 10);
+      setPcForm({
+        date: dt,
+        amount: '',
+        typeDetail: mode === 'IN' ? 'Get money' : (presetType || 'Flash - Delivery fee'),
+        refNo: dt.slice(0, 7).replace('-', ''),
+        linkFile: '',
+        memo: ''
+      });
+      setPcModalOpen(true);
+    };
+
+    const handlePcBillUpload = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      setUploadingPcBill(true);
+      try {
+        await uploadPettyCashReceipt(file, {
+          department: targetDept,
+          alsoRecordSalesSheet: true
+        });
+      } catch (err) {
+        notify(`Error: ${err.message}`, 'error');
+      } finally {
+        setUploadingPcBill(false);
+        e.target.value = '';
+      }
+    };
+
+    const handlePcSubmit = async (e) => {
+      e.preventDefault();
+      if (!pcForm.amount || Number(pcForm.amount) <= 0) {
+        notify('กรุณาระบุจำนวนเงินให้มากกว่า 0', 'warning');
+        return;
+      }
+      setSavingPc(true);
+      try {
+        await savePettyCashEntry({
+          target: targetDept,
+          entryType: pcEntryType,
+          date: pcForm.date,
+          amount: Number(pcForm.amount),
+          typeDetail: pcForm.typeDetail,
+          refNo: pcForm.refNo,
+          linkFile: pcForm.linkFile,
+          memo: pcForm.memo
+        });
+        setPcModalOpen(false);
+      } catch (err) {
+        notify(`Error: ${err.message}`, 'error');
+      } finally {
+        setSavingPc(false);
+      }
+    };
+
+    const previewBalance = (() => {
+      const amt = Math.abs(Number(pcForm.amount) || 0);
+      return pcEntryType === 'IN' ? latestBalance + amt : latestBalance - amt;
+    })();
+
+    return (
+      <div className="space-y-3.5">
+        <input
+          ref={pcFileInputRef}
+          type="file"
+          accept="image/*,.pdf"
+          onChange={handlePcBillUpload}
+          className="hidden"
+        />
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-xl font-extrabold text-slate-900">{titleLabel}</h1>
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                  isBuying ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-teal-50 text-teal-800 border-teal-200'
+                }`}>
+                  {sheetBadge}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {lang === 'EN'
+                  ? 'Record department petty cash expenses and upload receipts directly to Drive'
+                  : lang === 'JP'
+                  ? '部門の小口現金支出を記録し、領収書を直接アップロードします'
+                  : 'จดรับ-จ่ายเงินสดย่อยประจำแผนก และอัปโหลดบิลเข้า Drive ให้อัตโนมัติ'}
+              </p>
+            </div>
+
+            <div className="h-12 w-px bg-slate-200 hidden xl:block" />
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="px-4 py-2 rounded-xl bg-[#F6FCF8] border-2 border-[#0D3A29]">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-extrabold text-slate-700">
+                    {lang === 'EN' ? '💰 Current Cash on Hand' : lang === 'JP' ? '💰 現在の残高' : '💰 ยอดคงเหลือในมือ'}
+                  </span>
+                </div>
+                <div className="text-xl font-black text-[#0D3A29] leading-tight mt-0.5">
+                  ฿ {latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+              </div>
+
+              <div className="px-4 py-2 rounded-xl bg-[#FFFDF8] border border-amber-300">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-extrabold text-amber-900">
+                    {lang === 'EN' ? '📤 Outflow' : lang === 'JP' ? '📤 出金合計' : '📤 จ่ายออกไป'} ({formatPeriodLabel(activePeriod)})
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2.5 mt-0.5">
+                  <span className="text-xl font-black text-amber-700 leading-tight">
+                    - ฿ {periodOutTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                  <span className="text-[11px] font-semibold text-amber-800/80">
+                    ({periodOutItems.length} {t.itemsCount || 'รายการ'})
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={uploadingPcBill}
+              onClick={() => pcFileInputRef.current?.click()}
+              className="px-4 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-xs font-extrabold inline-flex items-center gap-1.5 transition disabled:opacity-60"
+            >
+              {uploadingPcBill ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4 text-teal-700" />}
+              <span>{uploadingPcBill ? 'AI กำลังอ่านบิล...' : 'อัปโหลดบิล (AI อ่านอัตโนมัติ)'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openPcModal('IN')}
+              className="px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5 transition"
+            >
+              <ArrowDownCircle className="w-4 h-4 text-emerald-700" />
+              <span>+ รับเงินเข้า (In)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openPcModal('OUT')}
+              className="px-4 py-2.5 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition"
+            >
+              <ArrowUpCircle className="w-4 h-4 text-emerald-300" />
+              <span>+ จดจ่าย (Out)</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-extrabold text-slate-700 mr-1">⚡ บันทึกด่วน:</span>
+          {quickTypes.map(qt => (
+            <button
+              key={qt.val}
+              type="button"
+              onClick={() => openPcModal('OUT', qt.val)}
+              className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-900 hover:border-emerald-300 border border-slate-200 font-bold text-slate-700 transition"
+            >
+              {qt.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+          <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="font-extrabold text-slate-900 text-sm">
+              รายการเคลื่อนไหว ({formatPeriodLabel(activePeriod)} · {filteredItems.length} {t.itemsCount || 'รายการ'})
+            </span>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {periods.slice(0, 3).map(p => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPcPeriodFilter(p)}
+                  className={`px-2.5 py-1.5 rounded-lg font-bold transition ${
+                    activePeriod === p ? 'bg-[#0D3A29] text-white' : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {formatPeriodLabel(p)}
+                </button>
+              ))}
+              <select
+                value={activePeriod}
+                onChange={e => setPcPeriodFilter(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-700"
+              >
+                <option value="ALL">ดูทั้งหมด ({sortedList.length})</option>
+                {periods.map(p => (
+                  <option key={p} value={p}>{formatPeriodLabel(p)}</option>
+                ))}
+              </select>
+              <input
+                type="search"
+                placeholder="🔍 ค้นหาประเภท, หมายเหตุ, วันที่..."
+                value={pcSearch}
+                onChange={e => setPcSearch(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white focus:border-emerald-600 focus:outline-none min-w-[200px]"
+              />
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-[#DCE6D8] text-slate-800 uppercase text-[10.5px] font-extrabold border-b border-slate-300">
+                <tr>
+                  <th className="py-2.5 px-3 w-14">#</th>
+                  <th className="py-2.5 px-3 w-28">วันที่</th>
+                  <th className="py-2.5 px-3">รายการ & หมายเหตุ</th>
+                  <th className="py-2.5 px-3 text-right text-rose-800 w-28">จ่ายออก (Out)</th>
+                  <th className="py-2.5 px-3 text-right text-emerald-800 w-28">รับเข้า (In)</th>
+                  <th className="py-2.5 px-3 text-right w-32">คงเหลือ (Total)</th>
+                  <th className="py-2.5 px-3 text-center w-20">ไฟล์</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredItems.length === 0 ? (
+                  <tr><td colSpan={7} className="py-10 text-center text-slate-400">ไม่พบรายการเงินสดย่อยในช่วงนี้</td></tr>
+                ) : filteredItems.map(item => (
+                  <tr key={item.id} className="hover:bg-slate-50">
+                    <td className="py-2.5 px-3 font-mono text-slate-400 whitespace-nowrap">{item.seqNo || item.id}</td>
+                    <td className="py-2.5 px-3 font-mono font-semibold text-slate-700 whitespace-nowrap">{item.date || '—'}</td>
+                    <td className="py-2.5 px-3">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                          item.inAmount > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-800 border-slate-200'
+                        }`}>
+                          {item.typeDetail}
+                        </span>
+                        {item.memo && <span className="text-slate-700 font-medium">{item.memo}</span>}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-bold text-rose-600 whitespace-nowrap">
+                      {item.outAmount > 0 ? `- ฿${item.outAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-bold text-emerald-700 whitespace-nowrap">
+                      {item.inAmount > 0 ? `+ ฿${item.inAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-extrabold text-slate-900 whitespace-nowrap">
+                      ฿{Number(item.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                      {item.linkFile ? (
+                        <a
+                          href={item.linkFile}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold inline-flex items-center gap-1"
+                        >
+                          <span>ดูบิล</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {pcModalOpen && (
+          <Modal
+            title={pcEntryType === 'IN' ? `📥 รับเงินสดย่อยเข้า (${targetDept})` : `📤 จดจ่ายเงินสดย่อย (${targetDept})`}
+            onClose={() => setPcModalOpen(false)}
+          >
+            <form onSubmit={handlePcSubmit} className="space-y-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => { setPcEntryType('OUT'); setPcForm(f => ({ ...f, typeDetail: f.typeDetail === 'Get money' ? 'Flash - Delivery fee' : f.typeDetail })); }}
+                  className={`py-2 rounded-lg font-extrabold transition ${pcEntryType === 'OUT' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-600'}`}
+                >
+                  📤 จ่ายเงินออก (Out)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setPcEntryType('IN'); setPcForm(f => ({ ...f, typeDetail: 'Get money' })); }}
+                  className={`py-2 rounded-lg font-extrabold transition ${pcEntryType === 'IN' ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600'}`}
+                >
+                  📥 รับเงินเข้า (In)
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-600">วันที่ *</label>
+                  <input
+                    type="date"
+                    required
+                    value={pcForm.date}
+                    onChange={e => setPcForm({ ...pcForm, date: e.target.value, refNo: e.target.value.slice(0, 7).replace('-', '') })}
+                    className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600">จำนวนเงิน (บาท) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    autoFocus
+                    placeholder="0.00"
+                    value={pcForm.amount}
+                    onChange={e => setPcForm({ ...pcForm, amount: e.target.value })}
+                    className="w-full mt-1 px-3 py-2 border rounded-lg font-black text-base text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-600">ประเภทรายการ (Type Detail) *</label>
+                <input
+                  type="text"
+                  list="staff-pc-type-list"
+                  required
+                  value={pcForm.typeDetail}
+                  onChange={e => setPcForm({ ...pcForm, typeDetail: e.target.value })}
+                  className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
+                />
+                <datalist id="staff-pc-type-list">
+                  <option value="Flash - Delivery fee" />
+                  <option value="Transportation fee" />
+                  <option value="Office supplies" />
+                  <option value="Entertainment / Meal" />
+                  <option value="Get money" />
+                  <option value="Other" />
+                </datalist>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-600">รายละเอียด / หมายเหตุ (Memo)</label>
+                <input
+                  type="text"
+                  value={pcForm.memo}
+                  onChange={e => setPcForm({ ...pcForm, memo: e.target.value })}
+                  placeholder="เช่น ส่งพัสดุลูกค้า, ค่าทางด่วน..."
+                  className="w-full mt-1 px-3 py-2 border rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-600">ลิงก์ใบเสร็จ (ถ้ามี)</label>
+                <input
+                  type="url"
+                  value={pcForm.linkFile}
+                  onChange={e => setPcForm({ ...pcForm, linkFile: e.target.value })}
+                  placeholder="https://drive.google.com/..."
+                  className="w-full mt-1 px-3 py-2 border rounded-lg"
+                />
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <span className="text-slate-600 font-bold">ยอดคงเหลือหลังบันทึก (Total):</span>
+                <div className="text-right">
+                  <span className="text-xs text-slate-400 mr-2">฿{latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })} ➔</span>
+                  <span className={`text-base font-black ${previewBalance < 0 ? 'text-rose-600' : 'text-[#0D3A29]'}`}>
+                    ฿{previewBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setPcModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold hover:bg-slate-50"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPc}
+                  className="px-5 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white font-extrabold disabled:opacity-50"
+                >
+                  {savingPc ? 'กำลังบันทึก...' : '✓ บันทึกลงชีตทันที'}
+                </button>
+              </div>
+            </form>
+          </Modal>
+        )}
       </div>
     );
   }

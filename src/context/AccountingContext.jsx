@@ -13,7 +13,7 @@ import {
 import { LABELS } from '../translations';
 
 const AccountingContext = createContext();
-const CACHE_KEY = 'fit_thai_acc_bootstrap_v2';
+const CACHE_KEY = 'fit_thai_acc_bootstrap_v3';
 
 function readCachedBootstrap() {
   try {
@@ -42,6 +42,16 @@ export function AccountingProvider({ children }) {
   const [suppliers, setSuppliers] = useState(cached?.suppliers || []);
   const [templates, setTemplates] = useState(cached?.templates || []);
   const [pettyCash, setPettyCash] = useState(cached?.pettyCash || []);
+  const [salesPettyCash, setSalesPettyCash] = useState(cached?.salesPettyCash || []);
+  const [buyingPettyCash, setBuyingPettyCash] = useState(cached?.buyingPettyCash || []);
+  const [userProfile, setUserProfile] = useState(cached?.userProfile || {
+    email: '',
+    name: 'Trainee Fit',
+    department: '',
+    authority: 'Admin',
+    canAccessSalePettyCash: true,
+    canAccessBuyingPettyCash: true
+  });
 
   const t = LABELS[lang] || LABELS.TH;
 
@@ -63,9 +73,13 @@ export function AccountingProvider({ children }) {
         if (Array.isArray(data.suppliers)) setSuppliers(data.suppliers);
         if (Array.isArray(data.templates)) setTemplates(data.templates);
         if (Array.isArray(data.pettyCash)) setPettyCash(data.pettyCash);
+        if (Array.isArray(data.salesPettyCash)) setSalesPettyCash(data.salesPettyCash);
+        if (Array.isArray(data.buyingPettyCash)) setBuyingPettyCash(data.buyingPettyCash);
+        if (data.userProfile) setUserProfile(data.userProfile);
 
         try {
           localStorage.setItem(CACHE_KEY, JSON.stringify({
+            userProfile: data.userProfile || userProfile,
             documents: data.documents || [],
             expenses: data.expenses || [],
             settlements: data.settlements || [],
@@ -73,6 +87,8 @@ export function AccountingProvider({ children }) {
             suppliers: data.suppliers || [],
             templates: data.templates || [],
             pettyCash: data.pettyCash || [],
+            salesPettyCash: data.salesPettyCash || [],
+            buyingPettyCash: data.buyingPettyCash || [],
             cachedAt: Date.now()
           }));
         } catch (e) {}
@@ -220,13 +236,36 @@ export function AccountingProvider({ children }) {
     return res;
   };
 
-  // --- Business Logic: Petty Cash (DB_Petty_Cash -> TD_PettyCashSales) ---
+  // --- Business Logic: Petty Cash (Admin / Sale / Buying) ---
   const savePettyCashEntry = async (entryData) => {
     const res = await callGAS('savePettyCashEntry', entryData);
     if (res?.ok) {
       notify(entryData.entryType === 'IN'
         ? `บันทึกเติมเงินสดย่อย +฿${Number(entryData.amount || 0).toLocaleString()} เรียบร้อย!`
         : `บันทึกจ่ายเงินสดย่อย -฿${Number(entryData.amount || 0).toLocaleString()} เรียบร้อย!`);
+      await refreshAllData(true);
+    }
+    return res;
+  };
+
+  const uploadPettyCashReceipt = async (file, metaData = {}) => {
+    if (!file) return null;
+    const base64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+      reader.onerror = () => reject(new Error(`อ่านไฟล์ ${file.name} ไม่สำเร็จ`));
+      reader.readAsDataURL(file);
+    });
+
+    const res = await callGAS('uploadPettyCashReceipt', {
+      fileName: file.name,
+      mimeType: file.type || 'image/jpeg',
+      base64,
+      ...metaData
+    });
+
+    if (res?.ok) {
+      notify(`อัปโหลดบิลและบันทึกข้อมูลเรียบร้อย (${res.fileName})`);
       await refreshAllData(true);
     }
     return res;
@@ -491,10 +530,11 @@ export function AccountingProvider({ children }) {
   return (
     <AccountingContext.Provider value={{
       lang, setLang, role, setRole, switchRole, activeMenu, setActiveMenu, toast, notify, t, loading, uploadingReceipt,
-      documents, setDocuments, settlements, expenses, setExpenses, slips, setSlips, suppliers, templates, pettyCash, setPettyCash,
+      userProfile, documents, setDocuments, settlements, expenses, setExpenses, slips, setSlips, suppliers, templates,
+      pettyCash, setPettyCash, salesPettyCash, buyingPettyCash,
       refreshAllData, reExtractSlip, createPaidExpenseFromDoc, createPaidExpenseFromPendingSlip,
       uploadStaffReceipt, confirmStaffReceipt, submitSettlement,
-      approveSettlement, returnSettlement, saveCompanyExpense, linkDocToExpense, savePettyCashEntry
+      approveSettlement, returnSettlement, saveCompanyExpense, linkDocToExpense, savePettyCashEntry, uploadPettyCashReceipt
     }}>
       {children}
     </AccountingContext.Provider>

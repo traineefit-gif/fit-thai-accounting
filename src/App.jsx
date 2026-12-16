@@ -11,7 +11,7 @@ import AdminModule from './components/pages/AdminModule';
 
 function WorkspaceRouter() {
   const { activeMenu } = useAccounting();
-  const isStaffMenu = ['my-expenses', 'my-settlements'].includes(activeMenu);
+  const isStaffMenu = ['my-expenses', 'my-settlements', 'my-petty-cash-sale', 'my-petty-cash-buying'].includes(activeMenu);
 
   return (
     <Layout>
