@@ -2246,48 +2246,7 @@ export default function AdminModule() {
     };
 
     return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-extrabold text-slate-900">{L.ceHeader}</h1>
-            <p className="text-xs text-slate-500 mt-0.5">{L.ceSub}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => refreshAllData(false)}
-              disabled={loading}
-              className="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold inline-flex items-center gap-1.5"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>{loading ? L.syncing : L.syncBtn}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAiInbox(!showAiInbox)}
-              className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-extrabold inline-flex items-center gap-1.5"
-            >
-              <Inbox className="w-3.5 h-3.5" />
-              <span>{L.unmatchedBtn} ({unmatchedCompanyDocs.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setCompanyTab(companyTab === 'TEMPLATES' ? 'EXPENSES' : 'TEMPLATES')}
-              className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold"
-            >
-              📋 {companyTab === 'TEMPLATES' ? `${L.backToListBtn} (${enrichedExpenses.length})` : `${L.stdTplBtn} (${templates.length})`}
-            </button>
-            <button
-              type="button"
-              onClick={() => { setCreatingFromDoc(null); setCreatingDirect(true); }}
-              className="px-4 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm"
-            >
-              <PlusCircle className="w-4 h-4 text-emerald-300" />
-              <span>{L.createCeBtn}</span>
-            </button>
-          </div>
-        </div>
+      <div className="space-y-3">
 
         {showAiInbox && (
           <div className="rounded-xl border-2 border-amber-400 bg-amber-50/50 p-4 space-y-2.5">
@@ -2412,7 +2371,7 @@ export default function AdminModule() {
                   placeholder={L.searchExpPlaceholder}
                   value={expSearch}
                   onChange={e => setExpSearch(e.target.value)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white min-w-[210px]"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white min-w-[190px]"
                 />
                 <input
                   type="month"
@@ -2427,6 +2386,29 @@ export default function AdminModule() {
                   <input type="checkbox" checked={groupByStatus} onChange={e => setGroupByStatus(e.target.checked)} />
                   <span>{L.groupByStatus}</span>
                 </label>
+                <button
+                  type="button"
+                  onClick={() => setShowAiInbox(!showAiInbox)}
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-extrabold inline-flex items-center gap-1"
+                >
+                  <Inbox className="w-3.5 h-3.5" />
+                  <span>({unmatchedCompanyDocs.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCompanyTab(companyTab === 'TEMPLATES' ? 'EXPENSES' : 'TEMPLATES')}
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold"
+                >
+                  📋 {companyTab === 'TEMPLATES' ? L.backToListBtn : `${L.stdTplBtn} (${templates.length})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setCreatingFromDoc(null); setCreatingDirect(true); }}
+                  className="px-3 py-1.5 rounded-lg bg-[#0D3A29] hover:bg-[#15523B] text-white font-extrabold inline-flex items-center gap-1 shadow-sm"
+                >
+                  <PlusCircle className="w-3.5 h-3.5 text-emerald-300" />
+                  <span>{L.createCeBtn}</span>
+                </button>
               </div>
             </div>
 
@@ -2492,8 +2474,18 @@ export default function AdminModule() {
             </div>
           </>
         ) : (
-          <DataTable
-            data={(templates || []).filter(tpl => String(tpl.title || tpl.Title || '').trim() !== '')}
+          <div className="space-y-3">
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setCompanyTab('EXPENSES')}
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold"
+              >
+                ← {L.backToListBtn} ({enrichedExpenses.length})
+              </button>
+            </div>
+            <DataTable
+              data={(templates || []).filter(tpl => String(tpl.title || tpl.Title || '').trim() !== '')}
             columns={[
               { header: 'ID', accessor: 'id', nowrap: true },
               { header: t.colExpenseTitle, render: tpl => <span className="font-bold">{tpl.title}</span> },
@@ -2503,6 +2495,7 @@ export default function AdminModule() {
               { header: L.colAmount, align: 'right', nowrap: true, render: tpl => <span className="font-bold">฿ {Number(tpl.defaultAmount || 0).toFixed(2)}</span> }
             ]}
           />
+          </div>
         )}
 
         {quickPaidTarget && (
