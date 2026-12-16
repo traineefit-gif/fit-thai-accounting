@@ -3130,19 +3130,7 @@ export default function AdminModule() {
               <span className="text-slate-400 hidden sm:inline">· {L.pcSortTip}</span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              {periods.slice(0, 3).map(p => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setPcPeriodFilter(p)}
-                  className={`px-2.5 py-1.5 rounded-lg font-bold transition ${
-                    activePeriod === p ? 'bg-[#0D3A29] text-white' : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {formatPeriodLabel(p)}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 value={activePeriod}
                 onChange={e => setPcPeriodFilter(e.target.value)}
