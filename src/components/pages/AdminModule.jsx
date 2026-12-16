@@ -104,7 +104,9 @@ const UI_TXT = {
     pillAll: 'ทั้งหมด',
     pillCompany: 'ค่าใช้จ่ายบริษัท',
     pillStaff: 'เบิกคืนพนักงาน',
-    pillSalesPc: 'เงินสดย่อยฝ่ายขาย',
+    pillSalesPc: 'Petty Cash Sale',
+    pillBuyingPc: 'Buying',
+    pillAdminPc: 'Admin',
     searchExpPlaceholder: '🔍 ค้นหา Exp ID, คู่ค้า, เลขที่ PO/INV...',
     allMonths: 'ทุกเดือน',
     groupByStatus: 'จัดกลุ่มตามสถานะ',
@@ -272,7 +274,9 @@ const UI_TXT = {
     pillAll: 'All',
     pillCompany: 'Company Direct',
     pillStaff: 'Staff Reimbursement',
-    pillSalesPc: 'Sales Petty Cash',
+    pillSalesPc: 'Petty Cash Sale',
+    pillBuyingPc: 'Buying',
+    pillAdminPc: 'Admin',
     searchExpPlaceholder: '🔍 Search Exp ID, supplier, PO/INV...',
     allMonths: 'All Months',
     groupByStatus: 'Group by Status',
@@ -440,7 +444,9 @@ const UI_TXT = {
     pillAll: 'すべて',
     pillCompany: '会社経費',
     pillStaff: 'スタッフ立替',
-    pillSalesPc: '営業小口現金',
+    pillSalesPc: 'Petty Cash Sale',
+    pillBuyingPc: 'Buying',
+    pillAdminPc: 'Admin',
     searchExpPlaceholder: '🔍 Exp ID・取引先・PO/INV番号...',
     allMonths: '全期間',
     groupByStatus: 'ステータス別にグループ化',
@@ -527,12 +533,13 @@ const UI_TXT = {
   }
 };
 
-function renderTrackBadge(track) {
+function renderTrackBadge(track, subType = '') {
   if (track === 'STAFF') {
     return <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-purple-100 text-purple-800">STAFF</span>;
   }
   if (track === 'PETTY_CASH') {
-    return <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-teal-100 text-teal-800">PETTY CASH</span>;
+    const label = subType ? subType.toUpperCase() : 'PETTY CASH';
+    return <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-teal-100 text-teal-800">{label}</span>;
   }
   return <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-100 text-blue-800">COMPANY</span>;
 }
@@ -805,8 +812,8 @@ export default function AdminModule() {
     const q = expSearch.trim().toLowerCase();
     return enrichedExpenses.filter(e => {
       if (typeFilter !== 'ALL') {
-        if (typeFilter === 'SALES_PETTY_CASH') {
-          if (e.originType === 'COMPANY_DIRECT' || e.originType === 'STAFF_REIMBURSEMENT') return false;
+        if (typeFilter === 'PETTY_CASH_SALE') {
+          if (e.originType !== 'PETTY_CASH_SALE' && e.originType !== 'STAFF_PETTY_CASH') return false;
         } else if (e.originType !== typeFilter) {
           return false;
         }
@@ -1059,7 +1066,7 @@ export default function AdminModule() {
               nowrap: true,
               render: d => (
                 <div className="flex items-center gap-1.5">
-                  {renderTrackBadge(d.track)}
+                  {renderTrackBadge(d.track, d.pettyCashSubType)}
                   <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">{d.docType}</span>
                 </div>
               )
@@ -1171,7 +1178,7 @@ export default function AdminModule() {
 
               <div className="md:col-span-6 space-y-3.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border">
-                  {renderTrackBadge(inspectingDoc.track)}
+                  {renderTrackBadge(inspectingDoc.track, inspectingDoc.pettyCashSubType)}
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -2109,7 +2116,7 @@ export default function AdminModule() {
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              {renderTrackBadge(doc.track)}
+                              {renderTrackBadge(doc.track, doc.pettyCashSubType)}
                               <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-bold">{doc.docType}</span>
                               <span className="font-bold text-slate-900 truncate">{doc.supplier || doc.fileName}</span>
                               {doc.isRecommended && (
@@ -2173,12 +2180,20 @@ export default function AdminModule() {
                 ? 'bg-blue-50 text-blue-700 border-blue-200'
                 : e.originType === 'STAFF_REIMBURSEMENT'
                 ? 'bg-purple-50 text-purple-700 border-purple-200'
+                : e.originType === 'PETTY_CASH_BUYING'
+                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                : e.originType === 'PETTY_CASH_ADMIN'
+                ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
                 : 'bg-teal-50 text-teal-800 border-teal-200'
             }`}>
               {e.originType === 'COMPANY_DIRECT'
                 ? L.pillCompany
                 : e.originType === 'STAFF_REIMBURSEMENT'
                 ? L.pillStaff
+                : e.originType === 'PETTY_CASH_BUYING'
+                ? L.pillBuyingPc
+                : e.originType === 'PETTY_CASH_ADMIN'
+                ? L.pillAdminPc
                 : L.pillSalesPc}
             </span>
           </td>
@@ -2281,7 +2296,7 @@ export default function AdminModule() {
               <div key={doc.id} className="p-3 bg-white rounded-xl border border-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    {renderTrackBadge(doc.track)}
+                    {renderTrackBadge(doc.track, doc.pettyCashSubType)}
                     <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px]">{doc.docType}</span>
                     <span className="font-bold text-sm text-slate-900">{doc.supplier || '—'}</span>
                     <span className="text-slate-400">({doc.receiptDate || '—'})</span>
@@ -2379,10 +2394,22 @@ export default function AdminModule() {
                   {L.pillStaff} ({enrichedExpenses.filter(e => e.originType === 'STAFF_REIMBURSEMENT').length})
                 </button>
                 <button
-                  onClick={() => setTypeFilter('SALES_PETTY_CASH')}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'SALES_PETTY_CASH' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                  onClick={() => setTypeFilter('PETTY_CASH_SALE')}
+                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'PETTY_CASH_SALE' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
                 >
-                  {L.pillSalesPc} ({enrichedExpenses.filter(e => e.originType !== 'COMPANY_DIRECT' && e.originType !== 'STAFF_REIMBURSEMENT').length})
+                  {L.pillSalesPc} ({enrichedExpenses.filter(e => e.originType === 'PETTY_CASH_SALE' || e.originType === 'STAFF_PETTY_CASH').length})
+                </button>
+                <button
+                  onClick={() => setTypeFilter('PETTY_CASH_BUYING')}
+                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'PETTY_CASH_BUYING' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                >
+                  {L.pillBuyingPc} ({enrichedExpenses.filter(e => e.originType === 'PETTY_CASH_BUYING').length})
+                </button>
+                <button
+                  onClick={() => setTypeFilter('PETTY_CASH_ADMIN')}
+                  className={`px-3.5 py-1.5 rounded-full font-extrabold ${typeFilter === 'PETTY_CASH_ADMIN' ? 'bg-[#0D3A29] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                >
+                  {L.pillAdminPc} ({enrichedExpenses.filter(e => e.originType === 'PETTY_CASH_ADMIN').length})
                 </button>
               </div>
 
@@ -2556,12 +2583,20 @@ export default function AdminModule() {
                     ? 'bg-blue-100 text-blue-800'
                     : activePayExp.originType === 'STAFF_REIMBURSEMENT'
                     ? 'bg-purple-100 text-purple-800'
+                    : activePayExp.originType === 'PETTY_CASH_BUYING'
+                    ? 'bg-amber-100 text-amber-800'
+                    : activePayExp.originType === 'PETTY_CASH_ADMIN'
+                    ? 'bg-indigo-100 text-indigo-800'
                     : 'bg-teal-100 text-teal-800'
                 }`}>
                   {activePayExp.originType === 'COMPANY_DIRECT'
                     ? L.pillCompany
                     : activePayExp.originType === 'STAFF_REIMBURSEMENT'
                     ? L.pillStaff
+                    : activePayExp.originType === 'PETTY_CASH_BUYING'
+                    ? L.pillBuyingPc
+                    : activePayExp.originType === 'PETTY_CASH_ADMIN'
+                    ? L.pillAdminPc
                     : L.pillSalesPc}
                 </span>
                 <div className="font-extrabold text-base text-slate-900 mt-2">{activePayExp.title}</div>
