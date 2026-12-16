@@ -1,7 +1,7 @@
 export const TRANSLATIONS = {
   TH: {
     staffSection: 'ค่าใช้จ่ายของฉัน',
-    adminSection: 'ผู้ดูแลระบบ',
+    adminSection: 'บริษัท',
     myExpenses: 'เอกสาร',
     mySettlements: 'เบิกจ่าย (Apply)',
     suppliers: 'Suppliers',
@@ -105,7 +105,7 @@ export const TRANSLATIONS = {
   },
   EN: {
     staffSection: 'My Expenses',
-    adminSection: 'Admin / Accounting',
+    adminSection: 'Company',
     myExpenses: 'Documents',
     mySettlements: 'Settlements Apply',
     suppliers: 'Suppliers',
@@ -209,7 +209,7 @@ export const TRANSLATIONS = {
   },
   JP: {
     staffSection: '自分の経費',
-    adminSection: '管理者 / 経理',
+    adminSection: '会社管理',
     myExpenses: '書類・領収書',
     mySettlements: '精算申請 (Apply)',
     suppliers: '取引先 (Suppliers)',
