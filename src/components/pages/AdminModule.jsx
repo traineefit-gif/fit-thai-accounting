@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import {
   Search, ArrowRight, Link2, PlusCircle, Wallet, ArrowDownCircle, ArrowUpCircle,
   Inbox, Zap, RefreshCw, Send, CheckCircle2, Sparkles,
-  FileCheck2, Upload, CreditCard, ExternalLink
+  FileCheck2, Upload, CreditCard, ExternalLink, ChevronDown
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { callGAS } from '../../services/gasApi';
@@ -67,7 +67,7 @@ const UI_TXT = {
     fxRateLabel: 'อัตราแลกเปลี่ยน (Rate)',
     fxThbLabel: 'ยอดเงินบาทสุทธิ (THB) *',
     fxApplyNote: 'ระบบจะบันทึกยอดเงินบาทสุทธิ (THB) ลงบัญชีและใบเบิกจ่ายให้อัตโนมัติ',
-    itemsSecTitle: '📦 รายการสินค้า / บริการย่อย (TD_AccountingDocument_Items ➔ MD_Item)',
+    itemsSecTitle: '📦 รายการสินค้า / บริการย่อย',
     itemsAddBtn: '+ เพิ่มรายการ',
     itemsSumToHeaderBtn: 'รวมยอดเข้าหัวบิล',
     itemsColName: 'ชื่อสินค้า / บริการ',
@@ -75,7 +75,7 @@ const UI_TXT = {
     itemsColQty: 'จำนวน',
     itemsColPrice: 'ราคา/หน่วย',
     itemsColAmt: 'รวมเงิน',
-    itemsEmptyHint: 'ยังไม่มีรายการสินค้าย่อย — กด "ให้ AI อ่านข้อมูลใหม่" หรือ "+ เพิ่มรายการ" เพื่อบันทึกลง TD_AccountingDocument_Items และ MD_Item',
+    itemsEmptyHint: 'ยังไม่มีรายการสินค้าย่อย — กด "ให้ AI อ่านข้อมูลใหม่" หรือ "+ เพิ่มรายการ" เพื่อบันทึกรายการย่อย',
     ceCardAll: 'รายการทั้งหมด',
     ceCardInc: 'เอกสารไม่ครบ / รอตรวจ',
     ceCardReady: 'รอโอนชำระ (บิลบริษัท)',
@@ -235,7 +235,7 @@ const UI_TXT = {
     fxRateLabel: 'Exchange Rate',
     fxThbLabel: 'Net THB Amount *',
     fxApplyNote: 'Confirmed THB amount will be used for claims & company expenses',
-    itemsSecTitle: '📦 Line Items (TD_AccountingDocument_Items ➔ MD_Item)',
+    itemsSecTitle: '📦 Line Items',
     itemsAddBtn: '+ Add Item',
     itemsSumToHeaderBtn: 'Sum to Total',
     itemsColName: 'Item / Service Name',
@@ -243,7 +243,7 @@ const UI_TXT = {
     itemsColQty: 'Qty',
     itemsColPrice: 'Unit Price',
     itemsColAmt: 'Amount',
-    itemsEmptyHint: 'No line items yet — click "AI Re-Extract" or "+ Add Item" to sync with TD_AccountingDocument_Items & MD_Item',
+    itemsEmptyHint: 'No line items yet — click "AI Re-Extract" or "+ Add Item" to add line items',
     ceCardAll: 'All Expenses',
     ceCardInc: 'Incomplete / Review',
     ceCardReady: 'Ready to Pay (Bills)',
@@ -403,7 +403,7 @@ const UI_TXT = {
     fxRateLabel: '為替レート (Rate)',
     fxThbLabel: '確定支払金額 (THB) *',
     fxApplyNote: '確定したTHB金額が経費精算および会社経費に反映されます',
-    itemsSecTitle: '📦 商品・サービス明細 (TD_AccountingDocument_Items ➔ MD_Item)',
+    itemsSecTitle: '📦 商品・サービス明細',
     itemsAddBtn: '+ 明細を追加',
     itemsSumToHeaderBtn: '合計に反映',
     itemsColName: '品名・サービス名',
@@ -411,7 +411,7 @@ const UI_TXT = {
     itemsColQty: '数量',
     itemsColPrice: '単価',
     itemsColAmt: '金額',
-    itemsEmptyHint: '明細データがありません。「AI 再読み取り」または「+ 明細を追加」で TD_AccountingDocument_Items と MD_Item に登録できます',
+    itemsEmptyHint: '明細データがありません。「AI 再読み取り」または「+ 明細を追加」で明細を登録できます',
     ceCardAll: '経費合計',
     ceCardInc: '書類不足・要確認',
     ceCardReady: '振込待ち（会社請求書）',
@@ -554,6 +554,7 @@ export default function AdminModule() {
   const [inspectingDoc, setInspectingDoc] = useState(null);
   const [docEditForm, setDocEditForm] = useState(null);
   const [docItemsList, setDocItemsList] = useState([]);
+  const [showLineItems, setShowLineItems] = useState(false);
   const [confirmingDoc, setConfirmingDoc] = useState(false);
   const [reReadingAi, setReReadingAi] = useState(false);
 
@@ -610,6 +611,7 @@ export default function AdminModule() {
 
   const openDocInspector = (doc) => {
     setInspectingDoc(doc);
+    setShowLineItems(false);
     const origCurr = String(doc.currency || 'THB').toUpperCase().trim() || 'THB';
     const origAmt = Number(doc.amount || 0);
     const defaultRate = origCurr === 'THB' ? 1 : (Number(doc.exchangeRate) > 0 ? Number(doc.exchangeRate) : (origCurr === 'USD' ? 34.5 : origCurr === 'JPY' ? 0.23 : 1));
@@ -1362,14 +1364,26 @@ export default function AdminModule() {
                   </div>
                 </div>
 
-                {/* Line Items Table -> TD_AccountingDocument_Items & MD_Item */}
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-extrabold text-slate-800">
-                      {L.itemsSecTitle} ({docItemsList.length})
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {docItemsList.length > 0 && (
+                {/* Line Items Table -> TD_AccountingDocument_Items & MD_Item (Collapsible Dropdown) */}
+                <div className="rounded-xl bg-slate-50 border border-slate-200 overflow-hidden">
+                  <div
+                    onClick={() => setShowLineItems(prev => !prev)}
+                    className="p-3 flex flex-wrap items-center justify-between gap-2 cursor-pointer hover:bg-slate-100/80 transition select-none"
+                  >
+                    <div className="flex items-center gap-2">
+                      <ChevronDown className={`w-4 h-4 text-slate-600 transition-transform duration-200 ${showLineItems ? 'rotate-180' : ''}`} />
+                      <span className="font-extrabold text-slate-800">
+                        {L.itemsSecTitle} ({docItemsList.length})
+                      </span>
+                      {reReadingAi && (
+                        <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold text-[10px] inline-flex items-center gap-1">
+                          <Sparkles className="w-3 h-3 animate-spin" />
+                          <span>AI...</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
+                      {showLineItems && docItemsList.length > 0 && (
                         <button
                           type="button"
                           onClick={() => {
@@ -1387,21 +1401,24 @@ export default function AdminModule() {
                       )}
                       <button
                         type="button"
-                        onClick={() => setDocItemsList(prev => [
-                          ...prev,
-                          {
-                            itemId: `${inspectingDoc.id}-${prev.length + 1}`,
-                            productId: '',
-                            itemName: '',
-                            category: 'Office Supplies',
-                            accountCode: '',
-                            quantity: 1,
-                            unitPrice: 0,
-                            documentAmount: 0,
-                            notes: '',
-                            masterItemId: ''
-                          }
-                        ])}
+                        onClick={() => {
+                          setShowLineItems(true);
+                          setDocItemsList(prev => [
+                            ...prev,
+                            {
+                              itemId: `${inspectingDoc.id}-${prev.length + 1}`,
+                              productId: '',
+                              itemName: '',
+                              category: 'Office Supplies',
+                              accountCode: '',
+                              quantity: 1,
+                              unitPrice: 0,
+                              documentAmount: 0,
+                              notes: '',
+                              masterItemId: ''
+                            }
+                          ]);
+                        }}
                         className="px-2.5 py-1 rounded bg-[#0D3A29] hover:bg-[#15523B] text-white font-bold text-[10.5px]"
                       >
                         {L.itemsAddBtn}
@@ -1409,6 +1426,8 @@ export default function AdminModule() {
                     </div>
                   </div>
 
+                  {showLineItems && (
+                    <div className="p-3 pt-0 border-t border-slate-200/80 space-y-2 mt-1">
                   {docItemsList.length === 0 ? (
                     <div className="p-3 rounded-lg bg-white border border-dashed border-slate-300 text-[11px] text-slate-500 text-center">
                       {reReadingAi ? (
@@ -1521,6 +1540,8 @@ export default function AdminModule() {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  )}
                     </div>
                   )}
                 </div>
