@@ -143,14 +143,14 @@ export default function StaffModule() {
               <div className="text-xs font-semibold text-slate-500">{t.pendingReview}</div>
               <div className="mt-1 flex items-baseline justify-between">
                 <span className="text-2xl font-bold text-amber-600">{pending.length}</span>
-                <span className="text-base font-bold">THB {pending.reduce((s, d) => s + Number(d.amountThb || 0), 0).toFixed(2)}</span>
+                <span className="text-base font-bold">THB {pending.reduce((s, d) => s + Number(d.amountThb || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
             </div>
             <div className="bg-white rounded-xl border px-5 py-3.5 min-w-[210px]">
               <div className="text-xs font-semibold text-slate-500">{t.confirmed}</div>
               <div className="mt-1 flex items-baseline justify-between">
                 <span className="text-2xl font-bold text-emerald-600">{confirmed.length}</span>
-                <span className="text-base font-bold">THB {confirmed.reduce((s, d) => s + Number(d.amountThb || 0), 0).toFixed(2)}</span>
+                <span className="text-base font-bold">THB {confirmed.reduce((s, d) => s + Number(d.amountThb || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
             </div>
           </div>
@@ -210,7 +210,7 @@ export default function StaffModule() {
             { header: t.colReceiptDate, accessor: 'receiptDate', nowrap: true },
             { header: t.colSupplier, render: d => <span className="font-bold">{d.supplier || '—'}</span> },
             { header: t.colDescription, accessor: 'description' },
-            { header: t.colAmountThb, align: 'right', nowrap: true, render: d => <span className="font-bold">THB {Number(d.amountThb || 0).toFixed(2)}</span> },
+            { header: t.colAmountThb, align: 'right', nowrap: true, render: d => <span className="font-bold">THB {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
             { header: t.colStatus, nowrap: true, render: d => <StatusBadge status={d.status} /> },
             {
               header: t.colNextStep, align: 'right', nowrap: true,
@@ -1304,7 +1304,7 @@ export default function StaffModule() {
           { header: t.colReceiptDate, accessor: 'receiptDate', nowrap: true },
           { header: t.colSupplier, accessor: 'supplier' },
           { header: t.colDescription, accessor: 'description' },
-          { header: t.colAmountThb, align: 'right', nowrap: true, render: d => <span className="font-bold">THB {Number(d.amountThb || 0).toFixed(2)}</span> },
+          { header: t.colAmountThb, align: 'right', nowrap: true, render: d => <span className="font-bold">THB {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
           { header: t.colStatus, nowrap: true, render: d => <StatusBadge status={d.status} /> }
         ]}
       />
