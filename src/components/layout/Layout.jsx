@@ -6,23 +6,35 @@
 import React from 'react';
 import {
   Receipt, FileText, Users, Building2, Layers, CreditCard, Wallet,
-  BarChart3, Archive, Settings, RefreshCw, UserCheck, ShieldCheck, FolderOpen
+  BarChart3, Settings, RefreshCw, UserCheck, ShieldCheck, FolderOpen
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 
 export default function Layout({ children }) {
   const {
-    role, switchRole, lang, setLang, activeMenu, setActiveMenu, userProfile,
+    role, previewRole, changePreviewRole, lang, setLang, activeMenu, setActiveMenu, userProfile,
     t, toast, refreshAllData, loading, settlements, expenses, documents
   } = useAccounting();
+
+  const realIsAdmin = ['Owner', 'Admin', 'Accounting', 'Manager'].includes(userProfile?.authority);
+  const userDeptNorm = String(userProfile?.department || '').toLowerCase();
+
+  // แสดงเมนูตามโหมดจำลอง (ถ้าเป็น Admin) หรือตามแผนกจริง (ถ้าเป็น Staff)
+  const showSalePcMenu = realIsAdmin
+    ? (previewRole === 'admin' || previewRole === 'staff-sale')
+    : userDeptNorm.includes('sale');
+
+  const showBuyingPcMenu = realIsAdmin
+    ? (previewRole === 'admin' || previewRole === 'staff-buying')
+    : userDeptNorm.includes('buy');
 
   const staffMenus = [
     { id: 'my-expenses', label: t.myExpenses || 'เอกสาร', icon: Receipt },
     { id: 'my-settlements', label: t.mySettlements || 'เบิกจ่าย (Apply)', icon: FileText, badge: settlements.length, badgeColor: 'bg-emerald-500 text-slate-950' },
-    ...(userProfile?.canAccessSalePettyCash
+    ...(showSalePcMenu
       ? [{ id: 'my-petty-cash-sale', label: t.myPettyCashSale || 'เงินสดย่อย (Sale)', icon: Wallet }]
       : []),
-    ...(userProfile?.canAccessBuyingPettyCash
+    ...(showBuyingPcMenu
       ? [{ id: 'my-petty-cash-buying', label: t.myPettyCashBuying || 'เงินสดย่อย (Buying)', icon: Wallet }]
       : []),
   ];
@@ -113,17 +125,33 @@ export default function Layout({ children }) {
               <div className="text-[10px] text-emerald-400 flex items-center gap-1 truncate">
                 {role === 'admin' ? <ShieldCheck className="w-3 h-3 shrink-0" /> : <UserCheck className="w-3 h-3 shrink-0" />}
                 <span className="truncate">
-                  {role === 'admin' ? 'Admin' : (userProfile?.department ? `Staff · ${userProfile.department}` : 'Staff')}
+                  {role === 'admin'
+                    ? 'Admin'
+                    : (previewRole === 'staff-sale'
+                        ? 'Preview: Sale'
+                        : previewRole === 'staff-buying'
+                        ? 'Preview: Buying'
+                        : previewRole === 'staff-general'
+                        ? 'Preview: General'
+                        : (userProfile?.department ? `Staff · ${userProfile.department}` : 'Staff'))}
                 </span>
               </div>
             </div>
           </div>
-          <button
-            onClick={switchRole}
-            className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[11px] font-bold shrink-0"
-          >
-            {t.switchRole || 'สลับสิทธิ์'}
-          </button>
+
+          {realIsAdmin && (
+            <select
+              value={previewRole}
+              onChange={(e) => changePreviewRole(e.target.value)}
+              className="px-2 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 text-[11px] font-bold outline-none cursor-pointer max-w-[115px] shrink-0"
+              title="จำลองมุมมองผู้ใช้งานตามแผนก"
+            >
+              <option value="admin" className="text-slate-900 bg-white">Admin (Full)</option>
+              <option value="staff-sale" className="text-slate-900 bg-white">Staff: Sale</option>
+              <option value="staff-buying" className="text-slate-900 bg-white">Staff: Buying</option>
+              <option value="staff-general" className="text-slate-900 bg-white">Staff: General</option>
+            </select>
+          )}
         </div>
       </aside>
 
