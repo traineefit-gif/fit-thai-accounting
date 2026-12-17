@@ -20,6 +20,32 @@ const BADGE_COLORS = {
   PETTYCASH: 'bg-teal-50 text-teal-700 border-teal-200'
 };
 
+const getPcTypeBadgeClass = (typeDetail, inAmount = 0) => {
+  const txt = String(typeDetail || '').toLowerCase();
+  if (inAmount > 0 || txt.includes('get money')) {
+    return 'bg-emerald-100 text-emerald-900 border-emerald-300'; // เขียวอ่อน
+  }
+  if (txt.includes('flash') || txt.includes('dhl') || txt.includes('thai post') || txt.includes('delivery')) {
+    return 'bg-amber-100 text-amber-900 border-amber-300'; // เหลืองอ่อน (ค่าขนส่ง)
+  }
+  if (txt.includes('rider')) {
+    return 'bg-sky-100 text-sky-900 border-sky-300'; // ฟ้าอ่อน
+  }
+  if (txt.includes('transport') || txt.includes('เดินทาง')) {
+    return 'bg-indigo-100 text-indigo-900 border-indigo-300'; // ม่วงน้ำเงิน
+  }
+  if (txt.includes('office') || txt.includes('อุปกรณ์')) {
+    return 'bg-purple-100 text-purple-900 border-purple-300'; // ม่วงอ่อน
+  }
+  if (txt.includes('maid') || txt.includes('clean') || txt.includes('แม่บ้าน')) {
+    return 'bg-teal-100 text-teal-900 border-teal-300'; // เขียวอมฟ้า
+  }
+  if (txt.includes('give to') || txt.includes('selling') || txt.includes('advance')) {
+    return 'bg-orange-100 text-orange-900 border-orange-300'; // ส้มอ่อน
+  }
+  return 'bg-slate-100 text-slate-800 border-slate-200';
+};
+
 const UI_TXT = {
   TH: {
     syncBtn: 'ซิงก์ข้อมูล',
@@ -602,6 +628,7 @@ export default function AdminModule() {
   const [pcSearch, setPcSearch] = useState('');
   const [pcPeriodFilter, setPcPeriodFilter] = useState('INIT');
   const [pcModalOpen, setPcModalOpen] = useState(false);
+  const [editingPcRow, setEditingPcRow] = useState(null);
   const [pcEntryType, setPcEntryType] = useState('OUT');
   const [pcForm, setPcForm] = useState({
     date: new Date().toISOString().slice(0, 10),
@@ -664,7 +691,6 @@ export default function AdminModule() {
       : [];
     setDocItemsList(existingItems);
 
-    // Auto-extract line items immediately when opening a document that has 0 line items yet
     if (existingItems.length === 0 && doc.fileUrl && doc.fy && doc.row) {
       setReReadingAi(true);
       reExtractSlip(doc)
@@ -1273,7 +1299,6 @@ export default function AdminModule() {
                   </datalist>
                 </div>
 
-                {/* Foreign Currency -> THB Conversion Box */}
                 {docEditForm.OriginalCurrency && docEditForm.OriginalCurrency !== 'THB' && (
                   <div className="p-3 rounded-xl bg-sky-50/90 border border-sky-200 space-y-2">
                     <div className="flex items-center justify-between">
@@ -1371,7 +1396,6 @@ export default function AdminModule() {
                   </div>
                 </div>
 
-                {/* Line Items Table -> TD_AccountingDocument_Items & MD_Item (Collapsible Dropdown) */}
                 <div className="rounded-xl bg-slate-50 border border-slate-200 overflow-hidden">
                   <div
                     onClick={() => setShowLineItems(prev => !prev)}
@@ -1435,120 +1459,120 @@ export default function AdminModule() {
 
                   {showLineItems && (
                     <div className="p-3 pt-0 border-t border-slate-200/80 space-y-2 mt-1">
-                  {docItemsList.length === 0 ? (
-                    <div className="p-3 rounded-lg bg-white border border-dashed border-slate-300 text-[11px] text-slate-500 text-center">
-                      {reReadingAi ? (
-                        <span className="inline-flex items-center gap-1.5 font-bold text-indigo-700">
-                          <Sparkles className="w-3.5 h-3.5 animate-spin" />
-                          <span>🤖 AI กำลังดึงรายการสินค้าย่อยจากบิลให้อัตโนมัติ...</span>
-                        </span>
-                      ) : L.itemsEmptyHint}
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {docItemsList.map((it, idx) => (
-                        <div key={idx} className="p-2.5 bg-white rounded-xl border border-slate-200 space-y-2 shadow-xs">
-                          <div className="flex items-center gap-1.5">
-                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono font-bold text-[10px] shrink-0">
-                              #{idx + 1}
+                      {docItemsList.length === 0 ? (
+                        <div className="p-3 rounded-lg bg-white border border-dashed border-slate-300 text-[11px] text-slate-500 text-center">
+                          {reReadingAi ? (
+                            <span className="inline-flex items-center gap-1.5 font-bold text-indigo-700">
+                              <Sparkles className="w-3.5 h-3.5 animate-spin" />
+                              <span>🤖 AI กำลังดึงรายการสินค้าย่อยจากบิลให้อัตโนมัติ...</span>
                             </span>
-                            <input
-                              type="text"
-                              value={it.itemName}
-                              placeholder="ชื่อสินค้าหลัก (สำหรับ MD_Item)..."
-                              onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, itemName: e.target.value, masterItemId: '' } : rowItem))}
-                              className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-bold text-slate-900 text-xs"
-                            />
-                            {it.masterItemId && it.masterItemId !== 'None' && (
-                              <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 font-mono text-[10px] font-bold shrink-0">
-                                ✓ {it.masterItemId}
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setDocItemsList(prev => prev.filter((_, i) => i !== idx))}
-                              className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg font-bold shrink-0"
-                              title="ลบรายการ"
-                            >
-                              ✕
-                            </button>
-                          </div>
-
-                          <div className="grid grid-cols-12 gap-1.5 text-[11px]">
-                            <div className="col-span-6">
-                              <input
-                                type="text"
-                                value={it.notes && it.notes !== 'None' ? it.notes : ''}
-                                placeholder="Notes / รุ่น / สเปก (เช่น 5 รีม/กล่อง)..."
-                                onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, notes: e.target.value } : rowItem))}
-                                className="w-full px-2 py-1 border border-slate-200 rounded-lg bg-slate-50 text-slate-700"
-                              />
-                            </div>
-                            <div className="col-span-4">
-                              <input
-                                type="text"
-                                value={it.category && it.category !== 'None' ? it.category : ''}
-                                placeholder={L.itemsColCat}
-                                onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, category: e.target.value } : rowItem))}
-                                className="w-full px-2 py-1 border border-slate-200 rounded-lg bg-white text-slate-700"
-                              />
-                            </div>
-                            <div className="col-span-2">
-                              <input
-                                type="text"
-                                value={it.accountCode && it.accountCode !== 'None' ? it.accountCode : ''}
-                                placeholder="Code"
-                                onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, accountCode: e.target.value } : rowItem))}
-                                className="w-full px-1.5 py-1 border border-slate-200 rounded-lg bg-slate-50 text-slate-600 text-center"
-                              />
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100 text-[11px]">
-                            <div>
-                              <label className="text-[10px] font-bold text-slate-500 block">{L.itemsColQty}</label>
-                              <input
-                                type="number"
-                                step="1"
-                                value={it.quantity}
-                                onChange={e => {
-                                  const q = Number(e.target.value) || 0;
-                                  setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, quantity: q, documentAmount: Math.round(q * (Number(rowItem.unitPrice) || 0) * 100) / 100 } : rowItem));
-                                }}
-                                className="w-full mt-0.5 px-2 py-1 border border-slate-200 rounded-lg text-right bg-white font-semibold"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-[10px] font-bold text-slate-500 block">{L.itemsColPrice}</label>
-                              <input
-                                type="number"
-                                step="0.01"
-                                value={it.unitPrice}
-                                onChange={e => {
-                                  const up = Number(e.target.value) || 0;
-                                  setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, unitPrice: up, documentAmount: Math.round((Number(rowItem.quantity) || 1) * up * 100) / 100 } : rowItem));
-                                }}
-                                className="w-full mt-0.5 px-2 py-1 border border-slate-200 rounded-lg text-right bg-white font-semibold"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-[10px] font-bold text-emerald-800 block">{L.itemsColAmt} (THB)</label>
-                              <input
-                                type="number"
-                                step="0.01"
-                                value={it.documentAmount}
-                                onChange={e => {
-                                  const da = Number(e.target.value) || 0;
-                                  setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, documentAmount: da } : rowItem));
-                                }}
-                                className="w-full mt-0.5 px-2 py-1 border border-emerald-300 rounded-lg text-right font-extrabold text-emerald-800 bg-emerald-50/40"
-                              />
-                            </div>
-                          </div>
+                          ) : L.itemsEmptyHint}
                         </div>
-                      ))}
-                    </div>
-                  )}
+                      ) : (
+                        <div className="space-y-2">
+                          {docItemsList.map((it, idx) => (
+                            <div key={idx} className="p-2.5 bg-white rounded-xl border border-slate-200 space-y-2 shadow-xs">
+                              <div className="flex items-center gap-1.5">
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono font-bold text-[10px] shrink-0">
+                                  #{idx + 1}
+                                </span>
+                                <input
+                                  type="text"
+                                  value={it.itemName}
+                                  placeholder="ชื่อสินค้าหลัก (สำหรับ MD_Item)..."
+                                  onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, itemName: e.target.value, masterItemId: '' } : rowItem))}
+                                  className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-bold text-slate-900 text-xs"
+                                />
+                                {it.masterItemId && it.masterItemId !== 'None' && (
+                                  <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 font-mono text-[10px] font-bold shrink-0">
+                                    ✓ {it.masterItemId}
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setDocItemsList(prev => prev.filter((_, i) => i !== idx))}
+                                  className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg font-bold shrink-0"
+                                  title="ลบรายการ"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+
+                              <div className="grid grid-cols-12 gap-1.5 text-[11px]">
+                                <div className="col-span-6">
+                                  <input
+                                    type="text"
+                                    value={it.notes && it.notes !== 'None' ? it.notes : ''}
+                                    placeholder="Notes / รุ่น / สเปก (เช่น 5 รีม/กล่อง)..."
+                                    onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, notes: e.target.value } : rowItem))}
+                                    className="w-full px-2 py-1 border border-slate-200 rounded-lg bg-slate-50 text-slate-700"
+                                  />
+                                </div>
+                                <div className="col-span-4">
+                                  <input
+                                    type="text"
+                                    value={it.category && it.category !== 'None' ? it.category : ''}
+                                    placeholder={L.itemsColCat}
+                                    onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, category: e.target.value } : rowItem))}
+                                    className="w-full px-2 py-1 border border-slate-200 rounded-lg bg-white text-slate-700"
+                                  />
+                                </div>
+                                <div className="col-span-2">
+                                  <input
+                                    type="text"
+                                    value={it.accountCode && it.accountCode !== 'None' ? it.accountCode : ''}
+                                    placeholder="Code"
+                                    onChange={e => setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, accountCode: e.target.value } : rowItem))}
+                                    className="w-full px-1.5 py-1 border border-slate-200 rounded-lg bg-slate-50 text-slate-600 text-center"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                <div>
+                                  <label className="text-[10px] font-bold text-slate-500 block">{L.itemsColQty}</label>
+                                  <input
+                                    type="number"
+                                    step="1"
+                                    value={it.quantity}
+                                    onChange={e => {
+                                      const q = Number(e.target.value) || 0;
+                                      setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, quantity: q, documentAmount: Math.round(q * (Number(rowItem.unitPrice) || 0) * 100) / 100 } : rowItem));
+                                    }}
+                                    className="w-full mt-0.5 px-2 py-1 border border-slate-200 rounded-lg text-right bg-white font-semibold"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] font-bold text-slate-500 block">{L.itemsColPrice}</label>
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    value={it.unitPrice}
+                                    onChange={e => {
+                                      const up = Number(e.target.value) || 0;
+                                      setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, unitPrice: up, documentAmount: Math.round((Number(rowItem.quantity) || 1) * up * 100) / 100 } : rowItem));
+                                    }}
+                                    className="w-full mt-0.5 px-2 py-1 border border-slate-200 rounded-lg text-right bg-white font-semibold"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] font-bold text-emerald-800 block">{L.itemsColAmt} (THB)</label>
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    value={it.documentAmount}
+                                    onChange={e => {
+                                      const da = Number(e.target.value) || 0;
+                                      setDocItemsList(prev => prev.map((rowItem, i) => i === idx ? { ...rowItem, documentAmount: da } : rowItem));
+                                    }}
+                                    className="w-full mt-0.5 px-2 py-1 border border-emerald-300 rounded-lg text-right font-extrabold text-emerald-800 bg-emerald-50/40"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -2880,21 +2904,18 @@ export default function AdminModule() {
     );
   }
 
-  // 4.5 PETTY CASH (Accurate Date-Based Periods + Latest Date Balance + 3 Languages TH/EN/JP)
+  // 4.5 PETTY CASH (Accurate Date-Based Periods + Latest Date Balance + Split-Screen Edit + Type Colors)
   if (activeMenu === 'petty-cash') {
     const pcList = Array.isArray(pettyCash) ? pettyCash : [];
 
-    // 1. เรียงรายการตามวันที่ล่าสุด -> เก่าสุด (ถ้าวันเดียวกัน เรียงตามเลขลำดับ seqNo มาก -> น้อย)
     const sortedPcList = [...pcList].sort((a, b) => {
       const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
       if (dateCmp !== 0) return dateCmp;
       return Number(b.seqNo || 0) - Number(a.seqNo || 0);
     });
 
-    // ยอดคงเหลือล่าสุดจริง (จากรายการที่วันที่ล่าสุดและลำดับสูงสุด)
     const latestBalance = sortedPcList.length > 0 ? Number(sortedPcList[0].balance || 0) : 0;
 
-    // 2. สร้างตัวเลือกงวดเดือนจาก "วันที่จริง (YYYY-MM)" แทน refNo เพื่อป้องกันรายการคีย์ย้อนหลังปนงวด
     const getItemYm = (item) => {
       const d = String(item.date || '').trim();
       if (/^\d{4}-\d{2}/.test(d)) return d.slice(0, 7);
@@ -2914,7 +2935,6 @@ export default function AdminModule() {
       ? sortedPcList
       : sortedPcList.filter(x => getItemYm(x) === activePeriod);
 
-    // คำนวณยอดจ่ายออกเฉพาะรายการในเดือนนั้นจริงๆ
     const periodOutItems = periodItems.filter(x => Number(x.outAmount || 0) > 0);
     const periodOutTotal = periodOutItems.reduce((s, x) => s + Number(x.outAmount || 0), 0);
 
@@ -2958,6 +2978,7 @@ export default function AdminModule() {
     ];
 
     const openPcModal = (mode, prefillDoc = null, presetType = '') => {
+      setEditingPcRow(null);
       setPcEntryType(mode);
       const dt = prefillDoc?.receiptDate || new Date().toISOString().slice(0, 10);
       setPcForm({
@@ -2976,6 +2997,24 @@ export default function AdminModule() {
       setPcModalOpen(true);
     };
 
+    const openEditPcModal = (item) => {
+      const isIn = Number(item.inAmount || 0) > 0;
+      setEditingPcRow(item);
+      setPcEntryType(isIn ? 'IN' : 'OUT');
+      setPcForm({
+        date: item.date || new Date().toISOString().slice(0, 10),
+        amount: isIn ? item.inAmount : item.outAmount,
+        typeDetail: item.typeDetail || (isIn ? 'Get money' : 'Office supplies'),
+        refNo: item.refNo || '',
+        linkFile: item.linkFile || '',
+        memo: item.memo || '',
+        docId: '',
+        docFy: '',
+        docRow: ''
+      });
+      setPcModalOpen(true);
+    };
+
     const handlePcSubmit = async (e) => {
       e.preventDefault();
       if (!pcForm.amount || Number(pcForm.amount) <= 0) {
@@ -2985,6 +3024,10 @@ export default function AdminModule() {
       setSavingPc(true);
       try {
         await savePettyCashEntry({
+          target: 'ADMIN',
+          isEdit: Boolean(editingPcRow),
+          row: editingPcRow?.row || null,
+          id: editingPcRow?.id || null,
           entryType: pcEntryType,
           date: pcForm.date,
           amount: Number(pcForm.amount),
@@ -2996,6 +3039,7 @@ export default function AdminModule() {
           docFy: pcForm.docFy,
           docRow: pcForm.docRow
         });
+        setEditingPcRow(null);
         setPcModalOpen(false);
       } catch (err) {
         notify(`Error: ${err.message}`, 'error');
@@ -3006,27 +3050,27 @@ export default function AdminModule() {
 
     const previewBalance = (() => {
       const amt = Math.abs(Number(pcForm.amount) || 0);
+      if (editingPcRow) {
+        const oldNet = Number(editingPcRow.inAmount || 0) - Number(editingPcRow.outAmount || 0);
+        const newNet = pcEntryType === 'IN' ? amt : -amt;
+        return latestBalance - oldNet + newNet;
+      }
       return pcEntryType === 'IN' ? latestBalance + amt : latestBalance - amt;
     })();
 
     return (
       <div className="space-y-3.5">
-        {/* Top Bar: Title + 2 Balanced Cards (Cash on Hand + Outflow) + Action Buttons */}
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-xl font-extrabold text-slate-900">{L.pcTitle}</h1>
-                <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold">
-                  TD_PettyCashAdmin
-                </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">{L.pcSub}</p>
             </div>
 
             <div className="h-12 w-px bg-slate-200 hidden xl:block" />
 
-            {/* 2 Balanced Cards: Current Cash on Hand + Outflow for Selected Period */}
             <div className="flex flex-wrap items-center gap-3">
               <div className="px-4 py-2 rounded-xl bg-[#F6FCF8] border-2 border-[#0D3A29]">
                 <div className="flex items-center gap-2">
@@ -3077,7 +3121,6 @@ export default function AdminModule() {
           </div>
         </div>
 
-        {/* 1-Click Quick Record Strip */}
         <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
           <span className="font-extrabold text-slate-700 mr-1">{L.pcQuickLabel}</span>
           {quickTypes.map(qt => (
@@ -3092,7 +3135,6 @@ export default function AdminModule() {
           ))}
         </div>
 
-        {/* AI Inbox Petty Cash Queue */}
         {pendingPcDocs.length > 0 && (
           <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 space-y-2">
             <div className="text-xs font-extrabold text-teal-950">
@@ -3120,7 +3162,6 @@ export default function AdminModule() {
           </div>
         )}
 
-        {/* Unified Ledger Card (Header + Period Pills + Search + Table in one clean block) */}
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
           <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
@@ -3168,14 +3209,17 @@ export default function AdminModule() {
                 {filteredPc.length === 0 ? (
                   <tr><td colSpan={7} className="py-10 text-center text-slate-400">{L.pcEmptyText}</td></tr>
                 ) : filteredPc.map(item => (
-                  <tr key={item.id} className="hover:bg-slate-50">
+                  <tr
+                    key={item.id}
+                    onClick={() => openEditPcModal(item)}
+                    className="hover:bg-emerald-50/60 cursor-pointer transition"
+                    title="คลิกเพื่อแก้ไขรายการนี้"
+                  >
                     <td className="py-2.5 px-3 font-mono text-slate-400 whitespace-nowrap">{item.seqNo || item.id}</td>
                     <td className="py-2.5 px-3 font-mono font-semibold text-slate-700 whitespace-nowrap">{item.date || '—'}</td>
                     <td className="py-2.5 px-3">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
-                          item.inAmount > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-800 border-slate-200'
-                        }`}>
+                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getPcTypeBadgeClass(item.typeDetail, item.inAmount)}`}>
                           {item.typeDetail}
                         </span>
                         {item.memo && <span className="text-slate-700 font-medium">{item.memo}</span>}
@@ -3196,6 +3240,7 @@ export default function AdminModule() {
                           href={item.linkFile}
                           target="_blank"
                           rel="noreferrer"
+                          onClick={e => e.stopPropagation()}
                           className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold inline-flex items-center gap-1"
                         >
                           <span>{L.pcViewBill}</span>
@@ -3212,128 +3257,184 @@ export default function AdminModule() {
           </div>
         </div>
 
-        {/* Modal บันทึกรายการรับ/จ่ายเงินสดย่อย พร้อมคำนวณยอดคงเหลือล่วงหน้า */}
-        {pcModalOpen && (
-          <Modal
-            title={pcEntryType === 'IN' ? L.pcModalInTitle : L.pcModalOutTitle}
-            onClose={() => setPcModalOpen(false)}
-          >
-            <form onSubmit={handlePcSubmit} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => { setPcEntryType('OUT'); setPcForm(f => ({ ...f, typeDetail: f.typeDetail === 'Get money' ? 'Office supplies' : f.typeDetail })); }}
-                  className={`py-2 rounded-lg font-extrabold transition ${pcEntryType === 'OUT' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-600'}`}
+        {pcModalOpen && (() => {
+          const rawLink = String(pcForm.linkFile || editingPcRow?.linkFile || '').trim();
+          const isValidUrl = /^https?:\/\//i.test(rawLink);
+          const previewEmbedUrl = isValidUrl && rawLink.includes('/file/d/')
+            ? rawLink.replace(/\/view.*$/, '/preview')
+            : (isValidUrl ? rawLink : '');
+
+          return (
+            <Modal
+              title={
+                editingPcRow
+                  ? `✏️ แก้ไขรายการ #${editingPcRow.seqNo || editingPcRow.id} (Admin)`
+                  : (pcEntryType === 'IN' ? L.pcModalInTitle : L.pcModalOutTitle)
+              }
+              onClose={() => { setEditingPcRow(null); setPcModalOpen(false); }}
+              maxWidth={editingPcRow ? 'max-w-5xl' : 'max-w-xl'}
+            >
+              <div className={`grid grid-cols-1 ${editingPcRow ? 'md:grid-cols-12 gap-5' : ''} max-h-[82vh] overflow-y-auto text-xs`}>
+                {editingPcRow && (
+                  <div className="md:col-span-6 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden min-h-[420px] flex flex-col">
+                    <div className="px-3 py-2 bg-slate-100 border-b flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-700 truncate">
+                        {editingPcRow.memo || editingPcRow.typeDetail || `บิล #${editingPcRow.seqNo || editingPcRow.id}`}
+                      </span>
+                      {isValidUrl && (
+                        <a
+                          href={rawLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-emerald-700 font-bold hover:underline inline-flex items-center gap-1 shrink-0"
+                        >
+                          <span>เปิดแท็บใหม่</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                    {previewEmbedUrl ? (
+                      <iframe
+                        src={previewEmbedUrl}
+                        title="Admin Petty Cash Receipt Preview"
+                        className="w-full flex-1 min-h-[420px] border-0"
+                      />
+                    ) : (
+                      <div className="flex-1 flex flex-col items-center justify-center text-slate-400 p-6 gap-2 text-center">
+                        <Wallet className="w-10 h-10 opacity-30" />
+                        <div className="font-bold text-slate-500">ไม่พบลิงก์รูปภาพบิล</div>
+                        <div className="text-[11px] text-slate-400">
+                          {rawLink ? `ค่าที่เก็บในชีตปัจจุบัน: "${rawLink}" (ไม่ใช่ URL รูปภาพ)` : 'รายการนี้ยังไม่ได้แนบไฟล์ใน Google Drive'}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <form
+                  onSubmit={handlePcSubmit}
+                  className={`${editingPcRow ? 'md:col-span-6' : ''} space-y-3.5 flex flex-col justify-between`}
                 >
-                  {L.pcToggleOut}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setPcEntryType('IN'); setPcForm(f => ({ ...f, typeDetail: 'Get money' })); }}
-                  className={`py-2 rounded-lg font-extrabold transition ${pcEntryType === 'IN' ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600'}`}
-                >
-                  {L.pcToggleIn}
-                </button>
-              </div>
+                  <div className="space-y-3.5">
+                    <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => { setPcEntryType('OUT'); setPcForm(f => ({ ...f, typeDetail: f.typeDetail === 'Get money' ? 'Office supplies' : f.typeDetail })); }}
+                        className={`py-2 rounded-lg font-extrabold transition ${pcEntryType === 'OUT' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-600'}`}
+                      >
+                        {L.pcToggleOut}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setPcEntryType('IN'); setPcForm(f => ({ ...f, typeDetail: 'Get money' })); }}
+                        className={`py-2 rounded-lg font-extrabold transition ${pcEntryType === 'IN' ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600'}`}
+                      >
+                        {L.pcToggleIn}
+                      </button>
+                    </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-600">{L.pcFieldDate}</label>
-                  <input
-                    type="date"
-                    required
-                    value={pcForm.date}
-                    onChange={e => setPcForm({ ...pcForm, date: e.target.value, refNo: e.target.value.slice(0, 7).replace('-', '') })}
-                    className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600">{L.pcFieldAmt}</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    autoFocus
-                    placeholder="0.00"
-                    value={pcForm.amount}
-                    onChange={e => setPcForm({ ...pcForm, amount: e.target.value })}
-                    className="w-full mt-1 px-3 py-2 border rounded-lg font-black text-base text-slate-900"
-                  />
-                </div>
-              </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="font-bold text-slate-600">{L.pcFieldDate}</label>
+                        <input
+                          type="date"
+                          required
+                          value={pcForm.date}
+                          onChange={e => setPcForm({ ...pcForm, date: e.target.value, refNo: e.target.value.slice(0, 7).replace('-', '') })}
+                          className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-slate-600">{L.pcFieldAmt}</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          required
+                          autoFocus
+                          placeholder="0.00"
+                          value={pcForm.amount}
+                          onChange={e => setPcForm({ ...pcForm, amount: e.target.value })}
+                          className="w-full mt-1 px-3 py-2 border rounded-lg font-black text-base text-slate-900"
+                        />
+                      </div>
+                    </div>
 
-              <div>
-                <label className="font-bold text-slate-600">{L.pcFieldType}</label>
-                <input
-                  type="text"
-                  list="pc-type-list"
-                  required
-                  value={pcForm.typeDetail}
-                  onChange={e => setPcForm({ ...pcForm, typeDetail: e.target.value })}
-                  className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
-                />
-                <datalist id="pc-type-list">
-                  <option value="Office supplies" />
-                  <option value="Maid - Cleaning" />
-                  <option value="Transportation fee" />
-                  <option value="DHL - Delivery fee" />
-                  <option value="Give to Selling" />
-                  <option value="Get money" />
-                  <option value="Other" />
-                </datalist>
-              </div>
+                    <div>
+                      <label className="font-bold text-slate-600">{L.pcFieldType}</label>
+                      <input
+                        type="text"
+                        list="pc-type-list"
+                        required
+                        value={pcForm.typeDetail}
+                        onChange={e => setPcForm({ ...pcForm, typeDetail: e.target.value })}
+                        className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
+                      />
+                      <datalist id="pc-type-list">
+                        <option value="Office supplies" />
+                        <option value="Maid - Cleaning" />
+                        <option value="Transportation fee" />
+                        <option value="DHL - Delivery fee" />
+                        <option value="Thai post - Delivery fee" />
+                        <option value="Give to Selling" />
+                        <option value="Get money" />
+                        <option value="Other" />
+                      </datalist>
+                    </div>
 
-              <div>
-                <label className="font-bold text-slate-600">{L.pcFieldMemo}</label>
-                <input
-                  type="text"
-                  value={pcForm.memo}
-                  onChange={e => setPcForm({ ...pcForm, memo: e.target.value })}
-                  placeholder={L.pcMemoPlaceholder}
-                  className="w-full mt-1 px-3 py-2 border rounded-lg"
-                />
-              </div>
+                    <div>
+                      <label className="font-bold text-slate-600">{L.pcFieldMemo}</label>
+                      <input
+                        type="text"
+                        value={pcForm.memo}
+                        onChange={e => setPcForm({ ...pcForm, memo: e.target.value })}
+                        placeholder={L.pcMemoPlaceholder}
+                        className="w-full mt-1 px-3 py-2 border rounded-lg"
+                      />
+                    </div>
 
-              <div>
-                <label className="font-bold text-slate-600">{L.pcFieldLink}</label>
-                <input
-                  type="url"
-                  value={pcForm.linkFile}
-                  onChange={e => setPcForm({ ...pcForm, linkFile: e.target.value })}
-                  placeholder="https://drive.google.com/..."
-                  className="w-full mt-1 px-3 py-2 border rounded-lg"
-                />
-              </div>
+                    <div>
+                      <label className="font-bold text-slate-600">{L.pcFieldLink}</label>
+                      <input
+                        type="url"
+                        value={pcForm.linkFile}
+                        onChange={e => setPcForm({ ...pcForm, linkFile: e.target.value })}
+                        placeholder="https://drive.google.com/file/d/.../view"
+                        className="w-full mt-1 px-3 py-2 border rounded-lg"
+                      />
+                    </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <span className="text-slate-600 font-bold">{L.pcPreviewBalLabel}</span>
-                <div className="text-right">
-                  <span className="text-xs text-slate-400 mr-2">฿{latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })} ➔</span>
-                  <span className={`text-base font-black ${previewBalance < 0 ? 'text-rose-600' : 'text-[#0D3A29]'}`}>
-                    ฿{previewBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-              </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                      <span className="text-slate-600 font-bold">{L.pcPreviewBalLabel}</span>
+                      <div className="text-right">
+                        <span className="text-xs text-slate-400 mr-2">฿{latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })} ➔</span>
+                        <span className={`text-base font-black ${previewBalance < 0 ? 'text-rose-600' : 'text-[#0D3A29]'}`}>
+                          ฿{previewBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setPcModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold hover:bg-slate-50"
-                >
-                  {L.cancelBtn}
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingPc}
-                  className="px-5 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white font-extrabold disabled:opacity-50"
-                >
-                  {savingPc ? L.saving : L.pcSubmitBtn}
-                </button>
+                  <div className="flex justify-end gap-2 pt-3 border-t">
+                    <button
+                      type="button"
+                      onClick={() => { setEditingPcRow(null); setPcModalOpen(false); }}
+                      className="px-4 py-2 rounded-xl border border-slate-300 font-bold hover:bg-slate-50"
+                    >
+                      {L.cancelBtn}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingPc}
+                      className="px-5 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white font-extrabold disabled:opacity-50"
+                    >
+                      {savingPc ? L.saving : (editingPcRow ? '✓ บันทึกการแก้ไข' : L.pcSubmitBtn)}
+                    </button>
+                  </div>
+                </form>
               </div>
-            </form>
-          </Modal>
-        )}
+            </Modal>
+          );
+        })()}
       </div>
     );
   }
