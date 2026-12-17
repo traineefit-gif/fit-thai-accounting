@@ -30,6 +30,7 @@ export function AccountingProvider({ children }) {
 
   const [lang, setLang] = useState('TH');
   const [role, setRole] = useState('admin');
+  const [previewRole, setPreviewRole] = useState('admin'); // 'admin' | 'staff-sale' | 'staff-buying' | 'staff-general'
   const [activeMenu, setActiveMenu] = useState('company-expenses');
   const [toast, setToast] = useState(null);
   const [loading, setLoading] = useState(!cached);
@@ -105,11 +106,30 @@ export function AccountingProvider({ children }) {
     refreshAllData(Boolean(cached));
   }, [refreshAllData]);
 
+  // --- Role Preview Mode (เฉพาะ Admin / Owner เท่านั้น) ---
+  const changePreviewRole = (nextMode) => {
+    setPreviewRole(nextMode);
+    if (nextMode === 'admin') {
+      setRole('admin');
+      setActiveMenu('company-expenses');
+      notify('มุมมอง: Admin (สิทธิ์เต็ม)');
+    } else {
+      setRole('staff');
+      if (nextMode === 'staff-sale') {
+        setActiveMenu('my-petty-cash-sale');
+        notify('จำลองมุมมอง: พนักงานฝ่ายขาย (Sale)');
+      } else if (nextMode === 'staff-buying') {
+        setActiveMenu('my-petty-cash-buying');
+        notify('จำลองมุมมอง: พนักงานฝ่ายจัดซื้อ (Buying)');
+      } else {
+        setActiveMenu('my-expenses');
+        notify('จำลองมุมมอง: พนักงานทั่วไป (General Staff)');
+      }
+    }
+  };
+
   const switchRole = () => {
-    const next = role === 'admin' ? 'staff' : 'admin';
-    setRole(next);
-    setActiveMenu(next === 'staff' ? 'my-expenses' : 'company-expenses');
-    notify(`สลับสิทธิ์เป็น: ${next === 'admin' ? 'Admin / Accounting' : 'Staff'}`);
+    changePreviewRole(previewRole === 'admin' ? 'staff-general' : 'admin');
   };
 
   // --- AI Re-extract Document / Slip ---
@@ -529,7 +549,7 @@ export function AccountingProvider({ children }) {
 
   return (
     <AccountingContext.Provider value={{
-      lang, setLang, role, setRole, switchRole, activeMenu, setActiveMenu, toast, notify, t, loading, uploadingReceipt,
+      lang, setLang, role, setRole, previewRole, changePreviewRole, switchRole, activeMenu, setActiveMenu, toast, notify, t, loading, uploadingReceipt,
       userProfile, documents, setDocuments, settlements, expenses, setExpenses, slips, setSlips, suppliers, templates,
       pettyCash, setPettyCash, salesPettyCash, buyingPettyCash,
       refreshAllData, reExtractSlip, createPaidExpenseFromDoc, createPaidExpenseFromPendingSlip,
