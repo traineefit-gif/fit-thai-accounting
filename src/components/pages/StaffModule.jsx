@@ -1,5 +1,5 @@
 // ============================================================================
-// STAFF MODULE (Google Drive Only + Claim Creation + Row-Click Edit Petty Cash)
+// STAFF MODULE (Google Drive Only + Row-Click Edit + Bill Preview + Type Colors)
 // ตำแหน่งไฟล์ในโปรเจกต์: src/pages/StaffModule.jsx
 // ============================================================================
 
@@ -45,6 +45,29 @@ const CLAIM_UI = {
     ofText: '/',
     closeWindowBtn: '閉じる'
   }
+};
+
+const getPcTypeBadgeClass = (typeDetail, inAmount = 0) => {
+  const txt = String(typeDetail || '').toLowerCase();
+  if (inAmount > 0 || txt.includes('get money')) {
+    return 'bg-emerald-100 text-emerald-900 border-emerald-300'; // เขียวอ่อน
+  }
+  if (txt.includes('flash')) {
+    return 'bg-amber-100 text-amber-900 border-amber-300'; // เหลืองอ่อน
+  }
+  if (txt.includes('rider')) {
+    return 'bg-sky-100 text-sky-900 border-sky-300'; // ฟ้าอ่อน
+  }
+  if (txt.includes('transport') || txt.includes('เดินทาง')) {
+    return 'bg-indigo-100 text-indigo-900 border-indigo-300';
+  }
+  if (txt.includes('office') || txt.includes('อุปกรณ์')) {
+    return 'bg-purple-100 text-purple-900 border-purple-300';
+  }
+  if (txt.includes('meal') || txt.includes('entertainment') || txt.includes('รับรอง')) {
+    return 'bg-rose-100 text-rose-900 border-rose-300';
+  }
+  return 'bg-slate-100 text-slate-800 border-slate-200';
 };
 
 export default function StaffModule() {
@@ -1076,9 +1099,7 @@ export default function StaffModule() {
                     <td className="py-2.5 px-3 font-mono font-semibold text-slate-700 whitespace-nowrap">{item.date || '—'}</td>
                     <td className="py-2.5 px-3">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
-                          item.inAmount > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-800 border-slate-200'
-                        }`}>
+                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getPcTypeBadgeClass(item.typeDetail, item.inAmount)}`}>
                           {item.typeDetail}
                         </span>
                         {item.memo && <span className="text-slate-700 font-medium">{item.memo}</span>}
@@ -1116,130 +1137,183 @@ export default function StaffModule() {
           </div>
         </div>
 
-        {pcModalOpen && (
-          <Modal
-            title={
-              editingPcRow
-                ? `✏️ แก้ไขรายการ #${editingPcRow.seqNo || editingPcRow.id} (${targetDept})`
-                : (pcEntryType === 'IN' ? `📥 รับเงินสดย่อยเข้า (${targetDept})` : `📤 จดจ่ายเงินสดย่อย (${targetDept})`)
-            }
-            onClose={() => { setEditingPcRow(null); setPcModalOpen(false); }}
-          >
-            <form onSubmit={handlePcSubmit} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => { setPcEntryType('OUT'); setPcForm(f => ({ ...f, typeDetail: f.typeDetail === 'Get money' ? 'Flash - Delivery fee' : f.typeDetail })); }}
-                  className={`py-2 rounded-lg font-extrabold transition ${pcEntryType === 'OUT' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-600'}`}
+        {pcModalOpen && (() => {
+          const rawLink = String(pcForm.linkFile || editingPcRow?.linkFile || '').trim();
+          const isValidUrl = /^https?:\/\//i.test(rawLink);
+          const previewEmbedUrl = isValidUrl && rawLink.includes('/file/d/')
+            ? rawLink.replace(/\/view.*$/, '/preview')
+            : (isValidUrl ? rawLink : '');
+
+          return (
+            <Modal
+              title={
+                editingPcRow
+                  ? `✏️ แก้ไขรายการ #${editingPcRow.seqNo || editingPcRow.id} (${targetDept})`
+                  : (pcEntryType === 'IN' ? `📥 รับเงินสดย่อยเข้า (${targetDept})` : `📤 จดจ่ายเงินสดย่อย (${targetDept})`)
+              }
+              onClose={() => { setEditingPcRow(null); setPcModalOpen(false); }}
+              maxWidth={editingPcRow ? 'max-w-5xl' : 'max-w-xl'}
+            >
+              <div className={`grid grid-cols-1 ${editingPcRow ? 'md:grid-cols-12 gap-5' : ''} max-h-[82vh] overflow-y-auto text-xs`}>
+                {editingPcRow && (
+                  <div className="md:col-span-6 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden min-h-[420px] flex flex-col">
+                    <div className="px-3 py-2 bg-slate-100 border-b flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-700 truncate">
+                        {editingPcRow.memo || editingPcRow.typeDetail || `บิล #${editingPcRow.seqNo || editingPcRow.id}`}
+                      </span>
+                      {isValidUrl && (
+                        <a
+                          href={rawLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-emerald-700 font-bold hover:underline inline-flex items-center gap-1 shrink-0"
+                        >
+                          <span>เปิดแท็บใหม่</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                    {previewEmbedUrl ? (
+                      <iframe
+                        src={previewEmbedUrl}
+                        title="Petty Cash Receipt Preview"
+                        className="w-full flex-1 min-h-[420px] border-0"
+                      />
+                    ) : (
+                      <div className="flex-1 flex flex-col items-center justify-center text-slate-400 p-6 gap-2 text-center">
+                        <Receipt className="w-10 h-10 opacity-30" />
+                        <div className="font-bold text-slate-500">ไม่พบลิงก์รูปภาพบิล</div>
+                        <div className="text-[11px] text-slate-400">
+                          {rawLink ? `ค่าที่เก็บในชีตปัจจุบัน: "${rawLink}" (ไม่ใช่ URL รูปภาพ)` : 'รายการนี้ยังไม่ได้แนบไฟล์ใน Google Drive'}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <form
+                  onSubmit={handlePcSubmit}
+                  className={`${editingPcRow ? 'md:col-span-6' : ''} space-y-3.5 flex flex-col justify-between`}
                 >
-                  📤 จ่ายเงินออก (Out)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setPcEntryType('IN'); setPcForm(f => ({ ...f, typeDetail: 'Get money' })); }}
-                  className={`py-2 rounded-lg font-extrabold transition ${pcEntryType === 'IN' ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600'}`}
-                >
-                  📥 รับเงินเข้า (In)
-                </button>
-              </div>
+                  <div className="space-y-3.5">
+                    <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => { setPcEntryType('OUT'); setPcForm(f => ({ ...f, typeDetail: f.typeDetail === 'Get money' ? 'Flash - Delivery fee' : f.typeDetail })); }}
+                        className={`py-2 rounded-lg font-extrabold transition ${pcEntryType === 'OUT' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-600'}`}
+                      >
+                        📤 จ่ายเงินออก (Out)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setPcEntryType('IN'); setPcForm(f => ({ ...f, typeDetail: 'Get money' })); }}
+                        className={`py-2 rounded-lg font-extrabold transition ${pcEntryType === 'IN' ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600'}`}
+                      >
+                        📥 รับเงินเข้า (In)
+                      </button>
+                    </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-600">วันที่ *</label>
-                  <input
-                    type="date"
-                    required
-                    value={pcForm.date}
-                    onChange={e => setPcForm({ ...pcForm, date: e.target.value, refNo: e.target.value.slice(0, 7).replace('-', '') })}
-                    className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-600">จำนวนเงิน (บาท) *</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    autoFocus
-                    placeholder="0.00"
-                    value={pcForm.amount}
-                    onChange={e => setPcForm({ ...pcForm, amount: e.target.value })}
-                    className="w-full mt-1 px-3 py-2 border rounded-lg font-black text-base text-slate-900"
-                  />
-                </div>
-              </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="font-bold text-slate-600">วันที่ *</label>
+                        <input
+                          type="date"
+                          required
+                          value={pcForm.date}
+                          onChange={e => setPcForm({ ...pcForm, date: e.target.value, refNo: e.target.value.slice(0, 7).replace('-', '') })}
+                          className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="font-bold text-slate-600">จำนวนเงิน (บาท) *</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          required
+                          autoFocus
+                          placeholder="0.00"
+                          value={pcForm.amount}
+                          onChange={e => setPcForm({ ...pcForm, amount: e.target.value })}
+                          className="w-full mt-1 px-3 py-2 border rounded-lg font-black text-base text-slate-900"
+                        />
+                      </div>
+                    </div>
 
-              <div>
-                <label className="font-bold text-slate-600">ประเภทรายการ (Type Detail) *</label>
-                <input
-                  type="text"
-                  list="staff-pc-type-list"
-                  required
-                  value={pcForm.typeDetail}
-                  onChange={e => setPcForm({ ...pcForm, typeDetail: e.target.value })}
-                  className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
-                />
-                <datalist id="staff-pc-type-list">
-                  <option value="Flash - Delivery fee" />
-                  <option value="Transportation fee" />
-                  <option value="Office supplies" />
-                  <option value="Entertainment / Meal" />
-                  <option value="Get money" />
-                  <option value="Other" />
-                </datalist>
-              </div>
+                    <div>
+                      <label className="font-bold text-slate-600">ประเภทรายการ (Type Detail) *</label>
+                      <input
+                        type="text"
+                        list="staff-pc-type-list"
+                        required
+                        value={pcForm.typeDetail}
+                        onChange={e => setPcForm({ ...pcForm, typeDetail: e.target.value })}
+                        className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
+                      />
+                      <datalist id="staff-pc-type-list">
+                        <option value="Flash - Delivery fee" />
+                        <option value="Rider - Delivery fee" />
+                        <option value="Transportation fee" />
+                        <option value="Office supplies" />
+                        <option value="Entertainment / Meal" />
+                        <option value="Get money" />
+                        <option value="Other" />
+                      </datalist>
+                    </div>
 
-              <div>
-                <label className="font-bold text-slate-600">รายละเอียด / หมายเหตุ (Memo)</label>
-                <input
-                  type="text"
-                  value={pcForm.memo}
-                  onChange={e => setPcForm({ ...pcForm, memo: e.target.value })}
-                  placeholder="เช่น ส่งพัสดุลูกค้า, ค่าทางด่วน..."
-                  className="w-full mt-1 px-3 py-2 border rounded-lg"
-                />
-              </div>
+                    <div>
+                      <label className="font-bold text-slate-600">รายละเอียด / หมายเหตุ (Memo)</label>
+                      <input
+                        type="text"
+                        value={pcForm.memo}
+                        onChange={e => setPcForm({ ...pcForm, memo: e.target.value })}
+                        placeholder="เช่น ส่งพัสดุลูกค้า, ค่าทางด่วน..."
+                        className="w-full mt-1 px-3 py-2 border rounded-lg"
+                      />
+                    </div>
 
-              <div>
-                <label className="font-bold text-slate-600">ลิงก์ใบเสร็จ (ถ้ามี)</label>
-                <input
-                  type="url"
-                  value={pcForm.linkFile}
-                  onChange={e => setPcForm({ ...pcForm, linkFile: e.target.value })}
-                  placeholder="https://drive.google.com/..."
-                  className="w-full mt-1 px-3 py-2 border rounded-lg"
-                />
-              </div>
+                    <div>
+                      <label className="font-bold text-slate-600">ลิงก์ใบเสร็จ (URL จาก Google Drive)</label>
+                      <input
+                        type="url"
+                        value={pcForm.linkFile}
+                        onChange={e => setPcForm({ ...pcForm, linkFile: e.target.value })}
+                        placeholder="https://drive.google.com/file/d/.../view"
+                        className="w-full mt-1 px-3 py-2 border rounded-lg"
+                      />
+                    </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <span className="text-slate-600 font-bold">ยอดคงเหลือหลังบันทึก (Total):</span>
-                <div className="text-right">
-                  <span className="text-xs text-slate-400 mr-2">฿{latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })} ➔</span>
-                  <span className={`text-base font-black ${previewBalance < 0 ? 'text-rose-600' : 'text-[#0D3A29]'}`}>
-                    ฿{previewBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-              </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                      <span className="text-slate-600 font-bold">ยอดคงเหลือหลังบันทึก (Total):</span>
+                      <div className="text-right">
+                        <span className="text-xs text-slate-400 mr-2">฿{latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })} ➔</span>
+                        <span className={`text-base font-black ${previewBalance < 0 ? 'text-rose-600' : 'text-[#0D3A29]'}`}>
+                          ฿{previewBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => { setEditingPcRow(null); setPcModalOpen(false); }}
-                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold hover:bg-slate-50"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingPc}
-                  className="px-5 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white font-extrabold disabled:opacity-50"
-                >
-                  {savingPc ? 'กำลังบันทึก...' : (editingPcRow ? '✓ บันทึกการแก้ไข' : '✓ บันทึกลงชีตทันที')}
-                </button>
+                  <div className="flex justify-end gap-2 pt-3 border-t">
+                    <button
+                      type="button"
+                      onClick={() => { setEditingPcRow(null); setPcModalOpen(false); }}
+                      className="px-4 py-2 rounded-xl border border-slate-300 font-bold hover:bg-slate-50"
+                    >
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingPc}
+                      className="px-5 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white font-extrabold disabled:opacity-50"
+                    >
+                      {savingPc ? 'กำลังบันทึก...' : (editingPcRow ? '✓ บันทึกการแก้ไข' : '✓ บันทึกลงชีตทันที')}
+                    </button>
+                  </div>
+                </form>
               </div>
-            </form>
-          </Modal>
-        )}
+            </Modal>
+          );
+        })()}
       </div>
     );
   }
