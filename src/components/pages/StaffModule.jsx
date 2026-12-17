@@ -1,5 +1,5 @@
 // ============================================================================
-// STAFF MODULE (Google Drive Only + Claim Creation + Scrollable Settlement Modal + Payment Slip)
+// STAFF MODULE (Google Drive Only + Claim Creation + Row-Click Edit Petty Cash)
 // ตำแหน่งไฟล์ในโปรเจกต์: src/pages/StaffModule.jsx
 // ============================================================================
 
@@ -66,6 +66,7 @@ export default function StaffModule() {
   const [pcSearch, setPcSearch] = useState('');
   const [pcPeriodFilter, setPcPeriodFilter] = useState('INIT');
   const [pcModalOpen, setPcModalOpen] = useState(false);
+  const [editingPcRow, setEditingPcRow] = useState(null);
   const [pcEntryType, setPcEntryType] = useState('OUT');
   const [pcForm, setPcForm] = useState({
     date: new Date().toISOString().slice(0, 10),
@@ -796,12 +797,10 @@ export default function StaffModule() {
     );
   }
 
-
   if (activeMenu === 'my-petty-cash-sale' || activeMenu === 'my-petty-cash-buying') {
     const isBuying = activeMenu === 'my-petty-cash-buying';
     const rawList = isBuying ? (buyingPettyCash || []) : (salesPettyCash || []);
     const targetDept = isBuying ? 'BUYING' : 'SALE';
-    const sheetBadge = isBuying ? 'TD_PettyCashBuying' : 'TD_PettyCashSales';
     const titleLabel = isBuying
       ? (t.myPettyCashBuying || 'เงินสดย่อย (Buying)')
       : (t.myPettyCashSale || 'เงินสดย่อย (Sale)');
@@ -871,6 +870,7 @@ export default function StaffModule() {
         ];
 
     const openPcModal = (mode, presetType = '') => {
+      setEditingPcRow(null);
       setPcEntryType(mode);
       const dt = new Date().toISOString().slice(0, 10);
       setPcForm({
@@ -880,6 +880,21 @@ export default function StaffModule() {
         refNo: dt.slice(0, 7).replace('-', ''),
         linkFile: '',
         memo: ''
+      });
+      setPcModalOpen(true);
+    };
+
+    const openEditPcModal = (item) => {
+      const isIn = Number(item.inAmount || 0) > 0;
+      setEditingPcRow(item);
+      setPcEntryType(isIn ? 'IN' : 'OUT');
+      setPcForm({
+        date: item.date || new Date().toISOString().slice(0, 10),
+        amount: isIn ? item.inAmount : item.outAmount,
+        typeDetail: item.typeDetail || (isIn ? 'Get money' : 'Flash - Delivery fee'),
+        refNo: item.refNo || '',
+        linkFile: item.linkFile || '',
+        memo: item.memo || ''
       });
       setPcModalOpen(true);
     };
@@ -894,6 +909,9 @@ export default function StaffModule() {
       try {
         await savePettyCashEntry({
           target: targetDept,
+          isEdit: Boolean(editingPcRow),
+          row: editingPcRow?.row || null,
+          id: editingPcRow?.id || null,
           entryType: pcEntryType,
           date: pcForm.date,
           amount: Number(pcForm.amount),
@@ -902,6 +920,7 @@ export default function StaffModule() {
           linkFile: pcForm.linkFile,
           memo: pcForm.memo
         });
+        setEditingPcRow(null);
         setPcModalOpen(false);
       } catch (err) {
         notify(`Error: ${err.message}`, 'error');
@@ -912,6 +931,11 @@ export default function StaffModule() {
 
     const previewBalance = (() => {
       const amt = Math.abs(Number(pcForm.amount) || 0);
+      if (editingPcRow) {
+        const oldNet = Number(editingPcRow.inAmount || 0) - Number(editingPcRow.outAmount || 0);
+        const newNet = pcEntryType === 'IN' ? amt : -amt;
+        return latestBalance - oldNet + newNet;
+      }
       return pcEntryType === 'IN' ? latestBalance + amt : latestBalance - amt;
     })();
 
@@ -922,11 +946,6 @@ export default function StaffModule() {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-xl font-extrabold text-slate-900">{titleLabel}</h1>
-                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                  isBuying ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-teal-50 text-teal-800 border-teal-200'
-                }`}>
-                  {sheetBadge}
-                </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 {lang === 'EN'
@@ -1047,7 +1066,12 @@ export default function StaffModule() {
                 {filteredItems.length === 0 ? (
                   <tr><td colSpan={7} className="py-10 text-center text-slate-400">ไม่พบรายการเงินสดย่อยในช่วงนี้</td></tr>
                 ) : filteredItems.map(item => (
-                  <tr key={item.id} className="hover:bg-slate-50">
+                  <tr
+                    key={item.id}
+                    onClick={() => openEditPcModal(item)}
+                    className="hover:bg-emerald-50/60 cursor-pointer transition"
+                    title="คลิกเพื่อแก้ไขรายการนี้"
+                  >
                     <td className="py-2.5 px-3 font-mono text-slate-400 whitespace-nowrap">{item.seqNo || item.id}</td>
                     <td className="py-2.5 px-3 font-mono font-semibold text-slate-700 whitespace-nowrap">{item.date || '—'}</td>
                     <td className="py-2.5 px-3">
@@ -1075,6 +1099,7 @@ export default function StaffModule() {
                           href={item.linkFile}
                           target="_blank"
                           rel="noreferrer"
+                          onClick={e => e.stopPropagation()}
                           className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold inline-flex items-center gap-1"
                         >
                           <span>ดูบิล</span>
@@ -1093,8 +1118,12 @@ export default function StaffModule() {
 
         {pcModalOpen && (
           <Modal
-            title={pcEntryType === 'IN' ? `📥 รับเงินสดย่อยเข้า (${targetDept})` : `📤 จดจ่ายเงินสดย่อย (${targetDept})`}
-            onClose={() => setPcModalOpen(false)}
+            title={
+              editingPcRow
+                ? `✏️ แก้ไขรายการ #${editingPcRow.seqNo || editingPcRow.id} (${targetDept})`
+                : (pcEntryType === 'IN' ? `📥 รับเงินสดย่อยเข้า (${targetDept})` : `📤 จดจ่ายเงินสดย่อย (${targetDept})`)
+            }
+            onClose={() => { setEditingPcRow(null); setPcModalOpen(false); }}
           >
             <form onSubmit={handlePcSubmit} className="space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
@@ -1195,7 +1224,7 @@ export default function StaffModule() {
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button
                   type="button"
-                  onClick={() => setPcModalOpen(false)}
+                  onClick={() => { setEditingPcRow(null); setPcModalOpen(false); }}
                   className="px-4 py-2 rounded-xl border border-slate-300 font-bold hover:bg-slate-50"
                 >
                   ยกเลิก
@@ -1205,7 +1234,7 @@ export default function StaffModule() {
                   disabled={savingPc}
                   className="px-5 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white font-extrabold disabled:opacity-50"
                 >
-                  {savingPc ? 'กำลังบันทึก...' : '✓ บันทึกลงชีตทันที'}
+                  {savingPc ? 'กำลังบันทึก...' : (editingPcRow ? '✓ บันทึกการแก้ไข' : '✓ บันทึกลงชีตทันที')}
                 </button>
               </div>
             </form>
