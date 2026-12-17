@@ -1,16 +1,15 @@
 // ============================================================================
-// STAFF MODULE (Real File Upload + Claim Creation + Scrollable Settlement Modal + Payment Slip)
+// STAFF MODULE (Google Drive Only + Claim Creation + Scrollable Settlement Modal + Payment Slip)
 // ตำแหน่งไฟล์ในโปรเจกต์: src/pages/StaffModule.jsx
 // ============================================================================
 
-import React, { useState, useRef } from 'react';
-import { Upload, CheckCircle2, ArrowRight, Search, ExternalLink, Receipt, FileText, Loader2, Eye, EyeOff, Wallet, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
+import React, { useState } from 'react';
+import { CheckCircle2, ArrowRight, Search, ExternalLink, Receipt, FileText, Eye, EyeOff, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { DataTable, StatusBadge, Modal } from '../common/SharedUI';
 
 const CLAIM_UI = {
   TH: {
-    uploadingBtn: 'กำลังอัปโหลด & AI อ่าน...',
     claimTitleLabel: 'หัวข้อใบเบิก / รอบค่าใช้จ่าย (ไม่บังคับ)',
     claimTitlePlaceholder: 'เช่น เบิกค่าเดินทาง & ทางด่วน เดือน ต.ค. 2026',
     selectedListHeader: 'รายการใบเสร็จที่จะรวมในใบเบิกนี้',
@@ -23,7 +22,6 @@ const CLAIM_UI = {
     closeWindowBtn: 'ปิดหน้าต่าง'
   },
   EN: {
-    uploadingBtn: 'Uploading & AI Reading...',
     claimTitleLabel: 'Settlement Title / Period (Optional)',
     claimTitlePlaceholder: 'e.g., Travel & Tollway Reimbursement Oct 2026',
     selectedListHeader: 'Receipts included in this claim',
@@ -36,7 +34,6 @@ const CLAIM_UI = {
     closeWindowBtn: 'Close'
   },
   JP: {
-    uploadingBtn: 'アップロード＆AI読み取り中...',
     claimTitleLabel: '精算タイトル / 対象期間（任意）',
     claimTitlePlaceholder: '例：2026年10月 交通費・高速代精算',
     selectedListHeader: 'この精算に含める領収書一覧',
@@ -52,13 +49,12 @@ const CLAIM_UI = {
 
 export default function StaffModule() {
   const { 
-    activeMenu, lang, t, notify, documents, settlements, suppliers, uploadingReceipt,
-    salesPettyCash, buyingPettyCash, savePettyCashEntry, uploadPettyCashReceipt,
-    uploadStaffReceipt, confirmStaffReceipt, submitSettlement 
+    activeMenu, lang, t, notify, documents, settlements, suppliers,
+    salesPettyCash, buyingPettyCash, savePettyCashEntry,
+    confirmStaffReceipt, submitSettlement 
   } = useAccounting();
 
   const C = CLAIM_UI[lang] || CLAIM_UI.TH;
-  const fileInputRef = useRef(null);
 
   const [selectedIds, setSelectedIds] = useState([]);
   const [editingDoc, setEditingDoc] = useState(null);
@@ -80,8 +76,6 @@ export default function StaffModule() {
     memo: ''
   });
   const [savingPc, setSavingPc] = useState(false);
-  const [uploadingPcBill, setUploadingPcBill] = useState(false);
-  const pcFileInputRef = useRef(null);
 
   if (activeMenu === 'my-expenses') {
     const staffDocs = documents.filter(d => d.track === 'STAFF');
@@ -92,25 +86,8 @@ export default function StaffModule() {
 
     const currentStep = pending.length > 0 ? 2 : confirmed.length > 0 ? 3 : 4;
 
-    const handleFileSelected = async (e) => {
-      const files = e.target.files;
-      if (files && files.length > 0) {
-        await uploadStaffReceipt(files);
-        e.target.value = '';
-      }
-    };
-
     return (
       <div className="space-y-5">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*,.pdf"
-          multiple
-          onChange={handleFileSelected}
-          className="hidden"
-        />
-
         {/* Guided Workflow Stepper (3 ภาษา) */}
         <div className="bg-white rounded-xl border border-slate-200 p-4">
           <div className="text-xs font-bold text-emerald-800 uppercase mb-3">
@@ -164,15 +141,6 @@ export default function StaffModule() {
                 {t.selectAllConfirmedBtn} ({confirmed.length})
               </button>
             )}
-            <button
-              type="button"
-              disabled={uploadingReceipt}
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F4C3A] hover:bg-[#14634C] text-white font-semibold text-sm shadow-sm disabled:opacity-60"
-            >
-              {uploadingReceipt ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-              <span>{uploadingReceipt ? C.uploadingBtn : `+ ${t.uploadReceipts}`}</span>
-            </button>
           </div>
         </div>
 
@@ -916,23 +884,6 @@ export default function StaffModule() {
       setPcModalOpen(true);
     };
 
-    const handlePcBillUpload = async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      setUploadingPcBill(true);
-      try {
-        await uploadPettyCashReceipt(file, {
-          department: targetDept,
-          alsoRecordSalesSheet: true
-        });
-      } catch (err) {
-        notify(`Error: ${err.message}`, 'error');
-      } finally {
-        setUploadingPcBill(false);
-        e.target.value = '';
-      }
-    };
-
     const handlePcSubmit = async (e) => {
       e.preventDefault();
       if (!pcForm.amount || Number(pcForm.amount) <= 0) {
@@ -966,14 +917,6 @@ export default function StaffModule() {
 
     return (
       <div className="space-y-3.5">
-        <input
-          ref={pcFileInputRef}
-          type="file"
-          accept="image/*,.pdf"
-          onChange={handlePcBillUpload}
-          className="hidden"
-        />
-
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4">
             <div>
@@ -987,10 +930,10 @@ export default function StaffModule() {
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 {lang === 'EN'
-                  ? 'Record department petty cash expenses and upload receipts directly to Drive'
+                  ? 'Record department petty cash expenses (receipts are uploaded via Google Drive)'
                   : lang === 'JP'
-                  ? '部門の小口現金支出を記録し、領収書を直接アップロードします'
-                  : 'จดรับ-จ่ายเงินสดย่อยประจำแผนก และอัปโหลดบิลเข้า Drive ให้อัตโนมัติ'}
+                  ? '部門の小口現金支出を記録します（領収書はGoogle Driveからアップロード）'
+                  : 'จดรับ-จ่ายเงินสดย่อยประจำแผนก (อัปโหลดบิลผ่าน Google Drive)'}
               </p>
             </div>
 
@@ -1027,15 +970,6 @@ export default function StaffModule() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={uploadingPcBill}
-              onClick={() => pcFileInputRef.current?.click()}
-              className="px-4 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-xs font-extrabold inline-flex items-center gap-1.5 transition disabled:opacity-60"
-            >
-              {uploadingPcBill ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4 text-teal-700" />}
-              <span>{uploadingPcBill ? 'AI กำลังอ่านบิล...' : 'อัปโหลดบิล (AI อ่านอัตโนมัติ)'}</span>
-            </button>
             <button
               type="button"
               onClick={() => openPcModal('IN')}
