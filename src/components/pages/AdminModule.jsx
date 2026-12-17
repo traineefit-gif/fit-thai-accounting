@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search, ArrowRight, Link2, PlusCircle, Wallet, ArrowDownCircle, ArrowUpCircle,
   Inbox, Zap, RefreshCw, Send, CheckCircle2, Sparkles,
@@ -45,6 +45,83 @@ const getPcTypeBadgeClass = (typeDetail, inAmount = 0) => {
   }
   return 'bg-slate-100 text-slate-800 border-slate-200';
 };
+
+function DrivePreviewBox({ url, label }) {
+  const [loading, setLoading] = useState(false);
+  const [previewData, setPreviewData] = useState(null);
+  const [errMsg, setErrMsg] = useState('');
+
+  useEffect(() => {
+    const raw = String(url || '').trim();
+    if (!raw || !/^https?:\/\//i.test(raw)) {
+      setPreviewData(null);
+      setErrMsg(raw ? `ค่าที่เก็บในชีตปัจจุบัน: "${raw}" (ไม่ใช่ URL รูปภาพ)` : 'รายการนี้ยังไม่ได้แนบไฟล์ใน Google Drive');
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+    setErrMsg('');
+    setPreviewData(null);
+
+    callGAS('getDriveFilePreview', { fileUrl: raw })
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.dataUrl) {
+          setPreviewData(res);
+        } else {
+          setErrMsg('ไม่สามารถโหลดไฟล์ได้');
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setErrMsg(err?.message || 'โหลดไฟล์ไม่สำเร็จ');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [url]);
+
+  if (loading) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-slate-400 p-6 gap-2">
+        <RefreshCw className="w-7 h-7 animate-spin text-emerald-600" />
+        <span className="text-xs font-semibold text-slate-500">กำลังดึงรูปภาพบิลจาก Google Drive...</span>
+      </div>
+    );
+  }
+
+  if (previewData?.dataUrl) {
+    if (previewData.isPdf) {
+      return (
+        <iframe
+          src={previewData.dataUrl}
+          title={label || previewData.fileName || 'PDF Preview'}
+          className="w-full flex-1 min-h-[420px] border-0 bg-white"
+        />
+      );
+    }
+    return (
+      <div className="flex-1 overflow-auto bg-white flex items-center justify-center p-2">
+        <img
+          src={previewData.dataUrl}
+          alt={label || previewData.fileName || 'Receipt Preview'}
+          className="max-w-full max-h-[520px] object-contain rounded"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center text-slate-400 p-6 gap-2 text-center">
+      <Wallet className="w-10 h-10 opacity-30" />
+      <div className="font-bold text-slate-500">ไม่พบลิงก์รูปภาพบิล</div>
+      {errMsg && <div className="text-[11px] text-slate-400">{errMsg}</div>}
+    </div>
+  );
+}
 
 const UI_TXT = {
   TH: {
@@ -2904,7 +2981,7 @@ export default function AdminModule() {
     );
   }
 
-  // 4.5 PETTY CASH (Accurate Date-Based Periods + Latest Date Balance + Split-Screen Edit + Type Colors)
+  // 4.5 PETTY CASH (Accurate Date-Based Periods + Latest Date Balance + Split-Screen Edit + Type Colors + DrivePreviewBox)
   if (activeMenu === 'petty-cash') {
     const pcList = Array.isArray(pettyCash) ? pettyCash : [];
 
@@ -3260,9 +3337,6 @@ export default function AdminModule() {
         {pcModalOpen && (() => {
           const rawLink = String(pcForm.linkFile || editingPcRow?.linkFile || '').trim();
           const isValidUrl = /^https?:\/\//i.test(rawLink);
-          const previewEmbedUrl = isValidUrl && rawLink.includes('/file/d/')
-            ? rawLink.replace(/\/view.*$/, '/preview')
-            : (isValidUrl ? rawLink : '');
 
           return (
             <Modal
@@ -3293,21 +3367,10 @@ export default function AdminModule() {
                         </a>
                       )}
                     </div>
-                    {previewEmbedUrl ? (
-                      <iframe
-                        src={previewEmbedUrl}
-                        title="Admin Petty Cash Receipt Preview"
-                        className="w-full flex-1 min-h-[420px] border-0"
-                      />
-                    ) : (
-                      <div className="flex-1 flex flex-col items-center justify-center text-slate-400 p-6 gap-2 text-center">
-                        <Wallet className="w-10 h-10 opacity-30" />
-                        <div className="font-bold text-slate-500">ไม่พบลิงก์รูปภาพบิล</div>
-                        <div className="text-[11px] text-slate-400">
-                          {rawLink ? `ค่าที่เก็บในชีตปัจจุบัน: "${rawLink}" (ไม่ใช่ URL รูปภาพ)` : 'รายการนี้ยังไม่ได้แนบไฟล์ใน Google Drive'}
-                        </div>
-                      </div>
-                    )}
+                    <DrivePreviewBox
+                      url={rawLink}
+                      label={editingPcRow.memo || editingPcRow.typeDetail || `บิล #${editingPcRow.seqNo || editingPcRow.id}`}
+                    />
                   </div>
                 )}
 
