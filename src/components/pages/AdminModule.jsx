@@ -2655,15 +2655,15 @@ export default function AdminModule() {
             </div>
             <DataTable
               data={(templates || []).filter(tpl => String(tpl.title || tpl.Title || '').trim() !== '')}
-            columns={[
-              { header: 'ID', accessor: 'id', nowrap: true },
-              { header: t.colExpenseTitle, render: tpl => <span className="font-bold">{tpl.title}</span> },
-              { header: t.colSupplier, accessor: 'supplier' },
-              { header: t.colCategory, accessor: 'accountCode', nowrap: true },
-              { header: 'Dept', accessor: 'department', nowrap: true },
-              { header: L.colAmount, align: 'right', nowrap: true, render: tpl => <span className="font-bold">฿ {Number(tpl.defaultAmount || 0).toFixed(2)}</span> }
-            ]}
-          />
+              columns={[
+                { header: 'ID', accessor: 'id', nowrap: true },
+                { header: t.colExpenseTitle, render: tpl => <span className="font-bold">{tpl.title}</span> },
+                { header: t.colSupplier, accessor: 'supplier' },
+                { header: t.colCategory, accessor: 'accountCode', nowrap: true },
+                { header: 'Dept', accessor: 'department', nowrap: true },
+                { header: L.colAmount, align: 'right', nowrap: true, render: tpl => <span className="font-bold">฿ {Number(tpl.defaultAmount || 0).toFixed(2)}</span> }
+              ]}
+            />
           </div>
         )}
 
@@ -2987,7 +2987,7 @@ export default function AdminModule() {
     );
   }
 
-  // 4.5 PETTY CASH (Accurate Date-Based Periods + Latest Date Balance + Split-Screen Edit + Type Colors + DrivePreviewBox)
+  // 4.5 PETTY CASH (Clean Header with Inline In/Out Buttons + Split-Screen Edit + Select Dropdown + DrivePreviewBox)
   if (activeMenu === 'petty-cash') {
     const pcList = Array.isArray(pettyCash) ? pettyCash : [];
 
@@ -3050,15 +3050,6 @@ export default function AdminModule() {
       }
       return ym;
     };
-
-    const quickTypes = [
-      { label: L.pcQuickMaid, val: 'Maid - Cleaning' },
-      { label: L.pcQuickOffice, val: 'Office supplies' },
-      { label: L.pcQuickTravel, val: 'Transportation fee' },
-      { label: L.pcQuickDhl, val: 'DHL - Delivery fee' },
-      { label: L.pcQuickSales, val: 'Give to Selling' },
-      { label: L.pcQuickOther, val: 'Other' }
-    ];
 
     const openPcModal = (mode, prefillDoc = null, presetType = '') => {
       setEditingPcRow(null);
@@ -3143,37 +3134,35 @@ export default function AdminModule() {
 
     return (
       <div className="space-y-3.5">
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl font-extrabold text-slate-900">{L.pcTitle}</h1>
-              </div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap lg:flex-nowrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
+            <div className="shrink-0">
+              <h1 className="text-xl font-extrabold text-slate-900">{L.pcTitle}</h1>
               <p className="text-xs text-slate-500 mt-0.5">{L.pcSub}</p>
             </div>
 
-            <div className="h-12 w-px bg-slate-200 hidden xl:block" />
+            <div className="h-11 w-px bg-slate-200 hidden xl:block shrink-0" />
 
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="px-4 py-2 rounded-xl bg-[#F6FCF8] border-2 border-[#0D3A29]">
-                <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="px-3.5 py-2 rounded-xl bg-[#F6FCF8] border-2 border-[#0D3A29]">
+                <div className="flex items-center gap-1.5">
                   <span className="text-[11px] font-extrabold text-slate-700">{L.pcBalTitle}</span>
                   <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">{L.pcBalTag}</span>
                 </div>
-                <div className="text-xl font-black text-[#0D3A29] leading-tight mt-0.5">
+                <div className="text-lg font-black text-[#0D3A29] leading-tight mt-0.5">
                   ฿ {latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
               </div>
 
-              <div className="px-4 py-2 rounded-xl bg-[#FFFDF8] border border-amber-300">
-                <div className="flex items-center gap-2">
+              <div className="px-3.5 py-2 rounded-xl bg-[#FFFDF8] border border-amber-300">
+                <div className="flex items-center gap-1.5">
                   <span className="text-[11px] font-extrabold text-amber-900">
                     {L.pcOutTitle} ({formatPeriodLabel(activePeriod)})
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">{L.pcOutTag}</span>
                 </div>
-                <div className="flex items-baseline gap-2.5 mt-0.5">
-                  <span className="text-xl font-black text-amber-700 leading-tight">
+                <div className="flex items-baseline gap-2 mt-0.5">
+                  <span className="text-lg font-black text-amber-700 leading-tight">
                     - ฿ {periodOutTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                   <span className="text-[11px] font-semibold text-amber-800/80">
@@ -3184,11 +3173,11 @@ export default function AdminModule() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => openPcModal('IN')}
-              className="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5 transition"
+              className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5 transition whitespace-nowrap"
             >
               <ArrowDownCircle className="w-4 h-4 text-emerald-700" />
               <span>{L.pcBtnIn}</span>
@@ -3196,26 +3185,12 @@ export default function AdminModule() {
             <button
               type="button"
               onClick={() => openPcModal('OUT')}
-              className="px-4 py-2.5 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition"
+              className="px-3.5 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition whitespace-nowrap"
             >
               <ArrowUpCircle className="w-4 h-4 text-emerald-300" />
               <span>{L.pcBtnOut}</span>
             </button>
           </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-extrabold text-slate-700 mr-1">{L.pcQuickLabel}</span>
-          {quickTypes.map(qt => (
-            <button
-              key={qt.val}
-              type="button"
-              onClick={() => openPcModal('OUT', null, qt.val)}
-              className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-900 hover:border-emerald-300 border border-slate-200 font-bold text-slate-700 transition"
-            >
-              {qt.label}
-            </button>
-          ))}
         </div>
 
         {pendingPcDocs.length > 0 && (
@@ -3434,24 +3409,33 @@ export default function AdminModule() {
 
                     <div>
                       <label className="font-bold text-slate-600">{L.pcFieldType}</label>
-                      <input
-                        type="text"
-                        list="pc-type-list"
+                      <select
                         required
                         value={pcForm.typeDetail}
                         onChange={e => setPcForm({ ...pcForm, typeDetail: e.target.value })}
-                        className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
-                      />
-                      <datalist id="pc-type-list">
-                        <option value="Office supplies" />
-                        <option value="Maid - Cleaning" />
-                        <option value="Transportation fee" />
-                        <option value="DHL - Delivery fee" />
-                        <option value="Thai post - Delivery fee" />
-                        <option value="Give to Selling" />
-                        <option value="Get money" />
-                        <option value="Other" />
-                      </datalist>
+                        className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold bg-white"
+                      >
+                        <option value="Office supplies">Office supplies</option>
+                        <option value="Maid - Cleaning">Maid - Cleaning</option>
+                        <option value="Transportation fee">Transportation fee</option>
+                        <option value="DHL - Delivery fee">DHL - Delivery fee</option>
+                        <option value="Thai post - Delivery fee">Thai post - Delivery fee</option>
+                        <option value="Give to Selling">Give to Selling</option>
+                        <option value="Get money">Get money</option>
+                        <option value="Other">Other</option>
+                        {pcForm.typeDetail && ![
+                          'Office supplies',
+                          'Maid - Cleaning',
+                          'Transportation fee',
+                          'DHL - Delivery fee',
+                          'Thai post - Delivery fee',
+                          'Give to Selling',
+                          'Get money',
+                          'Other'
+                        ].includes(pcForm.typeDetail) && (
+                          <option value={pcForm.typeDetail}>{pcForm.typeDetail}</option>
+                        )}
+                      </select>
                     </div>
 
                     <div>
