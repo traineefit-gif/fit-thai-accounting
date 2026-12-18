@@ -2987,7 +2987,7 @@ export default function AdminModule() {
     );
   }
 
-  // 4.5 PETTY CASH (Clean Header with Inline In/Out Buttons + Split-Screen Edit + Select Dropdown + DrivePreviewBox)
+  // 4.5 PETTY CASH (Compact Single-Row Header + Inline In/Out Buttons + Split-Screen Edit + Select Dropdown + DrivePreviewBox)
   if (activeMenu === 'petty-cash') {
     const pcList = Array.isArray(pettyCash) ? pettyCash : [];
 
@@ -3134,39 +3134,39 @@ export default function AdminModule() {
 
     return (
       <div className="space-y-3.5">
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap lg:flex-nowrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 min-w-0">
+        <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
+          <div className="flex flex-wrap xl:flex-nowrap items-center gap-3 min-w-0">
             <div className="shrink-0">
-              <h1 className="text-xl font-extrabold text-slate-900">{L.pcTitle}</h1>
-              <p className="text-xs text-slate-500 mt-0.5">{L.pcSub}</p>
+              <h1 className="text-lg font-extrabold text-slate-900 leading-tight">{L.pcTitle}</h1>
+              <p className="text-[11px] text-slate-500 whitespace-nowrap">{L.pcSub}</p>
             </div>
 
-            <div className="h-11 w-px bg-slate-200 hidden xl:block shrink-0" />
+            <div className="h-9 w-px bg-slate-200 hidden xl:block shrink-0" />
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="px-3.5 py-2 rounded-xl bg-[#F6FCF8] border-2 border-[#0D3A29]">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="px-3 py-1.5 rounded-xl bg-[#F6FCF8] border border-[#0D3A29]">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-extrabold text-slate-700">{L.pcBalTitle}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">{L.pcBalTag}</span>
+                  <span className="text-[10.5px] font-bold text-slate-700 whitespace-nowrap">{L.pcBalTitle}</span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9.5px] font-bold">{L.pcBalTag}</span>
                 </div>
-                <div className="text-lg font-black text-[#0D3A29] leading-tight mt-0.5">
+                <div className="text-base font-black text-[#0D3A29] leading-tight">
                   ฿ {latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
               </div>
 
-              <div className="px-3.5 py-2 rounded-xl bg-[#FFFDF8] border border-amber-300">
+              <div className="px-3 py-1.5 rounded-xl bg-[#FFFDF8] border border-amber-300">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-extrabold text-amber-900">
+                  <span className="text-[10.5px] font-bold text-amber-900 whitespace-nowrap">
                     {L.pcOutTitle} ({formatPeriodLabel(activePeriod)})
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">{L.pcOutTag}</span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-bold">{L.pcOutTag}</span>
                 </div>
-                <div className="flex items-baseline gap-2 mt-0.5">
-                  <span className="text-lg font-black text-amber-700 leading-tight">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-base font-black text-amber-700 leading-tight whitespace-nowrap">
                     - ฿ {periodOutTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
-                  <span className="text-[11px] font-semibold text-amber-800/80">
-                    ({L.pcOutSub.replace('{count}', periodOutItems.length)})
+                  <span className="text-[10px] font-semibold text-amber-800/80 whitespace-nowrap">
+                    ({periodOutItems.length})
                   </span>
                 </div>
               </div>
@@ -3177,17 +3177,17 @@ export default function AdminModule() {
             <button
               type="button"
               onClick={() => openPcModal('IN')}
-              className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5 transition whitespace-nowrap"
+              className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold inline-flex items-center gap-1 transition whitespace-nowrap"
             >
-              <ArrowDownCircle className="w-4 h-4 text-emerald-700" />
+              <ArrowDownCircle className="w-3.5 h-3.5 text-emerald-700" />
               <span>{L.pcBtnIn}</span>
             </button>
             <button
               type="button"
               onClick={() => openPcModal('OUT')}
-              className="px-3.5 py-2 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition whitespace-nowrap"
+              className="px-3 py-1.5 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-extrabold inline-flex items-center gap-1 shadow-sm transition whitespace-nowrap"
             >
-              <ArrowUpCircle className="w-4 h-4 text-emerald-300" />
+              <ArrowUpCircle className="w-3.5 h-3.5 text-emerald-300" />
               <span>{L.pcBtnOut}</span>
             </button>
           </div>
