@@ -2987,7 +2987,7 @@ export default function AdminModule() {
     );
   }
 
-  // 4.5 PETTY CASH (Compact Single-Row Header + Inline In/Out Buttons + Split-Screen Edit + Select Dropdown + DrivePreviewBox)
+  // 4.5 PETTY CASH (Clean Header No Title + Inline In/Out Buttons + Split-Screen Edit + Select Dropdown + DrivePreviewBox)
   if (activeMenu === 'petty-cash') {
     const pcList = Array.isArray(pettyCash) ? pettyCash : [];
 
@@ -3135,40 +3135,31 @@ export default function AdminModule() {
     return (
       <div className="space-y-3.5">
         <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
-          <div className="flex flex-wrap xl:flex-nowrap items-center gap-3 min-w-0">
-            <div className="shrink-0">
-              <h1 className="text-lg font-extrabold text-slate-900 leading-tight">{L.pcTitle}</h1>
-              <p className="text-[11px] text-slate-500 whitespace-nowrap">{L.pcSub}</p>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="px-3 py-1.5 rounded-xl bg-[#F6FCF8] border border-[#0D3A29]">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10.5px] font-bold text-slate-700 whitespace-nowrap">{L.pcBalTitle}</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9.5px] font-bold">{L.pcBalTag}</span>
+              </div>
+              <div className="text-base font-black text-[#0D3A29] leading-tight">
+                ฿ {latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
             </div>
 
-            <div className="h-9 w-px bg-slate-200 hidden xl:block shrink-0" />
-
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="px-3 py-1.5 rounded-xl bg-[#F6FCF8] border border-[#0D3A29]">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10.5px] font-bold text-slate-700 whitespace-nowrap">{L.pcBalTitle}</span>
-                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9.5px] font-bold">{L.pcBalTag}</span>
-                </div>
-                <div className="text-base font-black text-[#0D3A29] leading-tight">
-                  ฿ {latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
+            <div className="px-3 py-1.5 rounded-xl bg-[#FFFDF8] border border-amber-300">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10.5px] font-bold text-amber-900 whitespace-nowrap">
+                  {L.pcOutTitle} ({formatPeriodLabel(activePeriod)})
+                </span>
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-bold">{L.pcOutTag}</span>
               </div>
-
-              <div className="px-3 py-1.5 rounded-xl bg-[#FFFDF8] border border-amber-300">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10.5px] font-bold text-amber-900 whitespace-nowrap">
-                    {L.pcOutTitle} ({formatPeriodLabel(activePeriod)})
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9.5px] font-bold">{L.pcOutTag}</span>
-                </div>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-base font-black text-amber-700 leading-tight whitespace-nowrap">
-                    - ฿ {periodOutTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                  <span className="text-[10px] font-semibold text-amber-800/80 whitespace-nowrap">
-                    ({periodOutItems.length})
-                  </span>
-                </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-base font-black text-amber-700 leading-tight whitespace-nowrap">
+                  - ฿ {periodOutTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+                <span className="text-[10px] font-semibold text-amber-800/80 whitespace-nowrap">
+                  ({periodOutItems.length})
+                </span>
               </div>
             </div>
           </div>
