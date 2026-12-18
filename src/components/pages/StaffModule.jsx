@@ -1,6 +1,6 @@
 // ============================================================================
-// STAFF MODULE (Google Drive Base64 Proxy + Row-Click Edit + Bill Preview + Type Colors)
-// ตำแหน่งไฟล์ในโปรเจกต์: src/pages/StaffModule.jsx
+// STAFF MODULE (DateInputYMD + DrivePreviewBox 4-Hint Proxy + Select Dropdown)
+// ตำแหน่งไฟล์ในโปรเจกต์: src/components/pages/StaffModule.jsx
 // ============================================================================
 
 import React, { useState, useEffect } from 'react';
@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { callGAS } from '../../services/gasApi';
-import { DataTable, StatusBadge, Modal } from '../common/SharedUI';
+import { DataTable, StatusBadge, Modal, DateInputYMD, formatDateYMD } from '../common/SharedUI';
 
 const CLAIM_UI = {
   TH: {
@@ -74,7 +74,7 @@ const getPcTypeBadgeClass = (typeDetail, inAmount = 0) => {
   return 'bg-slate-100 text-slate-800 border-slate-200';
 };
 
-function DrivePreviewBox({ url, label }) {
+function DrivePreviewBox({ url, label, date, memo, typeDetail, amount }) {
   const [loading, setLoading] = useState(false);
   const [previewData, setPreviewData] = useState(null);
   const [errMsg, setErrMsg] = useState('');
@@ -92,7 +92,13 @@ function DrivePreviewBox({ url, label }) {
     setErrMsg('');
     setPreviewData(null);
 
-    callGAS('getDriveFilePreview', { fileUrl: raw })
+    callGAS('getDriveFilePreview', {
+      fileUrl: raw,
+      date: date || '',
+      memo: memo || '',
+      typeDetail: typeDetail || '',
+      amount: amount || ''
+    })
       .then((res) => {
         if (cancelled) return;
         if (res?.dataUrl) {
@@ -110,7 +116,7 @@ function DrivePreviewBox({ url, label }) {
       });
 
     return () => { cancelled = true; };
-  }, [url]);
+  }, [url, date, memo, typeDetail, amount]);
 
   if (loading) {
     return (
@@ -280,7 +286,7 @@ export default function StaffModule() {
                 />
               )
             },
-            { header: t.colReceiptDate, accessor: 'receiptDate', nowrap: true },
+            { header: t.colReceiptDate, nowrap: true, render: d => formatDateYMD(d.receiptDate) },
             { header: t.colSupplier, render: d => <span className="font-bold">{d.supplier || '—'}</span> },
             { header: t.colDescription, accessor: 'description' },
             { header: t.colAmountThb, align: 'right', nowrap: true, render: d => <span className="font-bold">THB {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
@@ -312,7 +318,7 @@ export default function StaffModule() {
             maxWidth="max-w-5xl"
           >
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5 max-h-[82vh] overflow-y-auto text-xs">
-              {/* Left: Original Receipt / Slip Preview (Base64 Proxy) */}
+              {/* Left: Original Receipt / Slip Preview (Base64 Proxy with 4 Hints) */}
               <div className="md:col-span-5 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden min-h-[440px] flex flex-col">
                 <div className="px-3 py-2 bg-slate-100 border-b flex items-center justify-between gap-2">
                   <span className="font-bold text-slate-700 truncate">{editingDoc.fileName || editingDoc.id}</span>
@@ -331,6 +337,10 @@ export default function StaffModule() {
                 <DrivePreviewBox
                   url={editingDoc.fileUrl}
                   label={editingDoc.fileName || editingDoc.id}
+                  date={editingDoc.receiptDate}
+                  memo={editingDoc.description || editingDoc.supplier}
+                  typeDetail={editingDoc.category || editingDoc.docType}
+                  amount={editingDoc.amountThb || editingDoc.amount}
                 />
               </div>
 
@@ -360,11 +370,11 @@ export default function StaffModule() {
                     </div>
                     <div>
                       <label className="font-bold text-slate-600">{t.colReceiptDate} (DocDate) *</label>
-                      <input
-                        type="date"
+                      <DateInputYMD
+                        required
                         value={String(editingDoc.receiptDate || '').slice(0, 10)}
-                        onChange={e => setEditingDoc({ ...editingDoc, receiptDate: e.target.value })}
-                        className="w-full mt-1 px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold"
+                        onChange={val => setEditingDoc({ ...editingDoc, receiptDate: val })}
+                        className="mt-1 px-3 py-2 rounded-lg border border-slate-300 font-semibold"
                       />
                     </div>
                   </div>
@@ -561,7 +571,7 @@ export default function StaffModule() {
                         <div className="flex items-center gap-1.5">
                           <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] font-bold">#{idx + 1}</span>
                           <span className="font-bold text-slate-900 truncate">{d.supplier || '—'}</span>
-                          <span className="text-slate-400 shrink-0">({d.receiptDate || '—'})</span>
+                          <span className="text-slate-400 shrink-0">({formatDateYMD(d.receiptDate)})</span>
                         </div>
                         {d.description && (
                           <div className="text-[11px] text-slate-500 truncate mt-0.5 pl-6">{d.description}</div>
@@ -634,7 +644,7 @@ export default function StaffModule() {
           columns={[
             { header: t.colSettlementNo, render: s => <span className="font-bold text-[#0D3A29]">{s.id}</span>, nowrap: true },
             { header: t.colPeriod, accessor: 'expensePeriod', nowrap: true },
-            { header: t.colSubmittedOn, accessor: 'submittedOn', nowrap: true },
+            { header: t.colSubmittedOn, nowrap: true, render: s => formatDateYMD(s.submittedOn) },
             {
               header: t.colReceiptCount,
               align: 'center',
@@ -695,11 +705,11 @@ export default function StaffModule() {
               <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <div className="font-bold text-slate-900">
-                    {viewingSet.staff ? `${viewingSet.staff} · ` : ''}{t.colSubmittedOn}: {viewingSet.submittedOn || '—'}
+                    {viewingSet.staff ? `${viewingSet.staff} · ` : ''}{t.colSubmittedOn}: {formatDateYMD(viewingSet.submittedOn)}
                   </div>
                   <div className="text-slate-600">
                     {t.colReceiptCount}: <strong>{matchedSetDocs.length}</strong> {t.itemsCount || 'รายการ'}
-                    {viewingSet.paidDate ? ` · วันที่โอนคืน: ${viewingSet.paidDate}` : ''}
+                    {viewingSet.paidDate ? ` · วันที่โอนคืน: ${formatDateYMD(viewingSet.paidDate)}` : ''}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -779,7 +789,7 @@ export default function StaffModule() {
                                   #{idx + 1}
                                 </span>
                                 <span className="font-bold text-slate-900 truncate">{d.supplier || '—'}</span>
-                                <span className="text-[11px] text-slate-400 shrink-0">({d.receiptDate || '—'})</span>
+                                <span className="text-[11px] text-slate-400 shrink-0">({formatDateYMD(d.receiptDate)})</span>
                               </div>
                               {d.description && (
                                 <div className="text-[11px] text-slate-500 truncate mt-1 pl-8" title={d.description}>
@@ -817,7 +827,7 @@ export default function StaffModule() {
                   </div>
                 </div>
 
-                {/* Inline Image / PDF Preview Column (Base64 Proxy) */}
+                {/* Inline Image / PDF Preview Column (Base64 Proxy with 4 Hints) */}
                 {previewingBillDoc && (
                   <div className="md:col-span-6 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden min-h-[420px] flex flex-col">
                     <div className="px-3 py-2 bg-slate-100 border-b flex items-center justify-between gap-2">
@@ -847,6 +857,10 @@ export default function StaffModule() {
                     <DrivePreviewBox
                       url={previewingBillDoc.fileUrl}
                       label={previewingBillDoc.fileName || previewingBillDoc.id}
+                      date={previewingBillDoc.receiptDate}
+                      memo={previewingBillDoc.description || previewingBillDoc.supplier}
+                      typeDetail={previewingBillDoc.category || previewingBillDoc.docType}
+                      amount={previewingBillDoc.amountThb || previewingBillDoc.amount}
                     />
                   </div>
                 )}
@@ -889,7 +903,7 @@ export default function StaffModule() {
 
     const getItemYm = (item) => {
       const d = String(item.date || '').trim();
-      if (/^\d{4}-\d{2}/.test(d)) return d.slice(0, 7);
+      if (/^\d{4}[-/]\d{2}/.test(d)) return d.slice(0, 7).replace('/', '-');
       const r = String(item.refNo || '').trim();
       if (/^\d{6}$/.test(r)) return `${r.slice(0, 4)}-${r.slice(4, 6)}`;
       return '';
@@ -951,7 +965,7 @@ export default function StaffModule() {
         date: dt,
         amount: '',
         typeDetail: mode === 'IN' ? 'Get money' : (presetType || 'Flash - Delivery fee'),
-        refNo: dt.slice(0, 7).replace('-', ''),
+        refNo: dt.slice(0, 7).replace(/[-/]/g, ''),
         linkFile: '',
         memo: ''
       });
@@ -1147,7 +1161,7 @@ export default function StaffModule() {
                     title="คลิกเพื่อแก้ไขรายการนี้"
                   >
                     <td className="py-2.5 px-3 font-mono text-slate-400 whitespace-nowrap">{item.seqNo || item.id}</td>
-                    <td className="py-2.5 px-3 font-mono font-semibold text-slate-700 whitespace-nowrap">{item.date || '—'}</td>
+                    <td className="py-2.5 px-3 font-mono font-semibold text-slate-700 whitespace-nowrap">{formatDateYMD(item.date)}</td>
                     <td className="py-2.5 px-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getPcTypeBadgeClass(item.typeDetail, item.inAmount)}`}>
@@ -1224,6 +1238,10 @@ export default function StaffModule() {
                     <DrivePreviewBox
                       url={rawLink}
                       label={editingPcRow.memo || editingPcRow.typeDetail || `บิล #${editingPcRow.seqNo || editingPcRow.id}`}
+                      date={pcForm.date || editingPcRow.date}
+                      memo={pcForm.memo || editingPcRow.memo}
+                      typeDetail={pcForm.typeDetail || editingPcRow.typeDetail}
+                      amount={pcForm.amount || editingPcRow.outAmount || editingPcRow.inAmount}
                     />
                   </div>
                 )}
@@ -1253,12 +1271,11 @@ export default function StaffModule() {
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="font-bold text-slate-600">วันที่ *</label>
-                        <input
-                          type="date"
+                        <DateInputYMD
                           required
                           value={pcForm.date}
-                          onChange={e => setPcForm({ ...pcForm, date: e.target.value, refNo: e.target.value.slice(0, 7).replace('-', '') })}
-                          className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
+                          onChange={val => setPcForm({ ...pcForm, date: val, refNo: val.slice(0, 7).replace(/[-/]/g, '') })}
+                          className="mt-1 px-3 py-2 border rounded-lg font-semibold"
                         />
                       </div>
                       <div>
@@ -1278,23 +1295,31 @@ export default function StaffModule() {
 
                     <div>
                       <label className="font-bold text-slate-600">ประเภทรายการ (Type Detail) *</label>
-                      <input
-                        type="text"
-                        list="staff-pc-type-list"
+                      <select
                         required
                         value={pcForm.typeDetail}
                         onChange={e => setPcForm({ ...pcForm, typeDetail: e.target.value })}
-                        className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
-                      />
-                      <datalist id="staff-pc-type-list">
-                        <option value="Flash - Delivery fee" />
-                        <option value="Rider - Delivery fee" />
-                        <option value="Transportation fee" />
-                        <option value="Office supplies" />
-                        <option value="Entertainment / Meal" />
-                        <option value="Get money" />
-                        <option value="Other" />
-                      </datalist>
+                        className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold bg-white"
+                      >
+                        <option value="Flash - Delivery fee">Flash - Delivery fee</option>
+                        <option value="Rider - Delivery fee">Rider - Delivery fee</option>
+                        <option value="Transportation fee">Transportation fee</option>
+                        <option value="Office supplies">Office supplies</option>
+                        <option value="Entertainment / Meal">Entertainment / Meal</option>
+                        <option value="Get money">Get money</option>
+                        <option value="Other">Other</option>
+                        {pcForm.typeDetail && ![
+                          'Flash - Delivery fee',
+                          'Rider - Delivery fee',
+                          'Transportation fee',
+                          'Office supplies',
+                          'Entertainment / Meal',
+                          'Get money',
+                          'Other'
+                        ].includes(pcForm.typeDetail) && (
+                          <option value={pcForm.typeDetail}>{pcForm.typeDetail}</option>
+                        )}
+                      </select>
                     </div>
 
                     <div>
@@ -1375,7 +1400,7 @@ export default function StaffModule() {
         data={documents.filter(d => d.track === 'STAFF')}
         columns={[
           { header: t.staffSection, accessor: 'staffName', nowrap: true },
-          { header: t.colReceiptDate, accessor: 'receiptDate', nowrap: true },
+          { header: t.colReceiptDate, nowrap: true, render: d => formatDateYMD(d.receiptDate) },
           { header: t.colSupplier, accessor: 'supplier' },
           { header: t.colDescription, accessor: 'description' },
           { header: t.colAmountThb, align: 'right', nowrap: true, render: d => <span className="font-bold">THB {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
