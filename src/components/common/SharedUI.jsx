@@ -101,3 +101,42 @@ export function Modal({ title, onClose, children, maxWidth = 'max-w-lg' }) {
     </div>
   );
 }
+
+export function formatDateYMD(val) {
+  const s = String(val || '').trim();
+  if (!s) return '—';
+  const m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (m) {
+    return `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`;
+  }
+  return s.slice(0, 10).replace(/-/g, '/');
+}
+
+export function DateInputYMD({ value, onChange, required = false, className = '' }) {
+  const s = String(value || '').trim().slice(0, 10);
+  const displayValue = /^\d{4}-\d{2}-\d{2}$/.test(s)
+    ? s.replace(/-/g, '/')
+    : (s.includes('/') ? s : '');
+
+  return (
+    <div className="relative flex items-center">
+      <input
+        type="text"
+        readOnly
+        required={required}
+        value={displayValue}
+        placeholder="YYYY/MM/DD"
+        className={`w-full pr-9 bg-white cursor-pointer ${className}`}
+      />
+      <input
+        type="date"
+        required={required}
+        value={/^\d{4}-\d{2}-\d{2}$/.test(s) ? s : s.replace(/\//g, '-')}
+        onChange={e => onChange(e.target.value)}
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+        aria-label="Select date"
+      />
+      <span className="pointer-events-none absolute right-2.5 text-slate-400 text-xs">📅</span>
+    </div>
+  );
+}
