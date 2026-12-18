@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { callGAS } from '../../services/gasApi';
-import { DataTable, StatusBadge, KpiCard, Modal } from '../common/SharedUI';
+import { DataTable, StatusBadge, KpiCard, Modal, DateInputYMD, formatDateYMD } from '../common/SharedUI';
 import { QuickPaidExpenseModal } from '../common/QuickPaidExpenseModal';
 
 const BADGE_COLORS = {
@@ -880,11 +880,7 @@ export default function AdminModule() {
   const submittedSets = settlements.filter(s => s.status === 'Submitted');
   const waitingPays = expenses.filter(e => e.status === 'Waiting Payment');
 
-  const formatStandardDate = (val) => {
-    const s = String(val || '').trim();
-    if (!s) return '—';
-    return s.slice(0, 10).replace(/\//g, '-');
-  };
+  const formatStandardDate = (val) => formatDateYMD(val);
 
   const formatStandardExpId = (e) => {
     if (e.originType === 'STAFF_REIMBURSEMENT') {
@@ -927,7 +923,7 @@ export default function AdminModule() {
           return false;
         }
       }
-      if (expMonth && !String(e.docDate || '').startsWith(expMonth)) return false;
+      if (expMonth && !String(e.docDate || '').replace(/\//g, '-').startsWith(expMonth)) return false;
       if (q) {
         const hay = [e.id, e.shortId, e.title, e.supplier, e.category, ...(e.bundleBadges || []).map(b => `${b.code} ${b.label}`)].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1186,7 +1182,7 @@ export default function AdminModule() {
               render: d => (
                 <div>
                   <div className="font-bold text-slate-900">{d.id}</div>
-                  <div className="text-[11px] text-slate-400">{d.receiptDate || '—'}</div>
+                  <div className="text-[11px] text-slate-400">{formatDateYMD(d.receiptDate)}</div>
                 </div>
               )
             },
@@ -1359,11 +1355,10 @@ export default function AdminModule() {
                   </div>
                   <div>
                     <label className="font-bold text-slate-600">{L.docDateLabel}</label>
-                    <input
-                      type="date"
+                    <DateInputYMD
                       value={docEditForm.DocDate}
-                      onChange={e => setDocEditForm({ ...docEditForm, DocDate: e.target.value })}
-                      className="w-full mt-1 px-3 py-2 border rounded-lg bg-white font-semibold"
+                      onChange={val => setDocEditForm({ ...docEditForm, DocDate: val })}
+                      className="mt-1 px-3 py-2 border rounded-lg font-semibold"
                     />
                   </div>
                 </div>
@@ -1733,7 +1728,7 @@ export default function AdminModule() {
           columns={[
             { header: t.colSettlementNo, render: s => <span className="font-bold">{s.id}</span>, nowrap: true },
             { header: t.staffSection, accessor: 'staff', nowrap: true },
-            { header: t.colSubmittedOn, accessor: 'submittedOn', nowrap: true },
+            { header: t.colSubmittedOn, nowrap: true, render: s => formatDateYMD(s.submittedOn) },
             { header: t.colTotalReimburse, align: 'right', nowrap: true, render: s => <span className="font-bold">THB {Number(s.totalAmount || 0).toFixed(2)}</span> },
             { header: t.colStatus, nowrap: true, render: s => <StatusBadge status={s.status} /> },
             {
@@ -1754,7 +1749,7 @@ export default function AdminModule() {
               <div className="p-3 bg-slate-50 rounded-xl font-bold">{viewingSet.staff} · THB {Number(viewingSet.totalAmount || 0).toFixed(2)}</div>
               {documents.filter(d => (viewingSet.receiptIds || []).includes(d.id)).map(d => (
                 <div key={d.id} className="p-2.5 border rounded-lg flex justify-between">
-                  <span>{d.supplier} ({d.receiptDate})</span>
+                  <span>{d.supplier} ({formatDateYMD(d.receiptDate)})</span>
                   <span className="font-bold">THB {Number(d.amountThb || 0).toFixed(2)}</span>
                 </div>
               ))}
@@ -1831,7 +1826,7 @@ export default function AdminModule() {
           data={filteredStaffDocs}
           columns={[
             { header: t.staffSection || 'พนักงาน', render: d => <span className="font-bold text-slate-900">{d.staffName || '—'}</span>, nowrap: true },
-            { header: t.colReceiptDate || 'วันที่ใบเสร็จ', accessor: 'receiptDate', nowrap: true },
+            { header: t.colReceiptDate || 'วันที่ใบเสร็จ', nowrap: true, render: d => formatDateYMD(d.receiptDate) },
             { header: t.colSupplier || 'คู่ค้า', accessor: 'supplier' },
             { header: t.colDescription || 'รายละเอียด', accessor: 'description' },
             { header: t.colAmountThb || 'จำนวนเงิน (THB)', align: 'right', nowrap: true, render: d => <span className="font-extrabold">THB {Number(d.amountThb || d.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span> },
@@ -1915,7 +1910,7 @@ export default function AdminModule() {
               </div>
               <div className="p-5 bg-slate-50 border-2 border-dashed rounded-xl space-y-2 text-xs">
                 <div className="font-bold text-base text-slate-900">{activeDoc.supplier || '—'}</div>
-                <div className="text-slate-500">{activeDoc.invoiceNo || activeDoc.id} · {activeDoc.receiptDate || '—'}</div>
+                <div className="text-slate-500">{activeDoc.invoiceNo || activeDoc.id} · {formatDateYMD(activeDoc.receiptDate)}</div>
                 <div className="p-2.5 bg-white rounded border text-slate-700">{activeDoc.description || '—'}</div>
                 <div className="font-bold text-emerald-700 text-lg pt-2 border-t flex justify-between">
                   <span>{t.colNetAmount}</span>
@@ -2143,7 +2138,7 @@ export default function AdminModule() {
                             </span>
                           </div>
                           <div className="text-[11px] text-slate-500 mt-1">
-                            {doc.id} · วันที่ {doc.receiptDate || '—'} · ยอด ฿{Number(doc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            {doc.id} · วันที่ {formatDateYMD(doc.receiptDate)} · ยอด ฿{Number(doc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                           </div>
                         </div>
                         {doc.fileUrl && (
@@ -2177,7 +2172,7 @@ export default function AdminModule() {
                             </div>
                             {fullDoc && (
                               <div className="text-[11px] text-slate-500 mt-1">
-                                วันที่ {fullDoc.receiptDate || '—'} · ยอด ฿{Number(fullDoc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                วันที่ {formatDateYMD(fullDoc.receiptDate)} · ยอด ฿{Number(fullDoc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                               </div>
                             )}
                           </div>
@@ -2231,7 +2226,7 @@ export default function AdminModule() {
                               )}
                             </div>
                             <div className="text-[11px] text-slate-500 mt-0.5">
-                              {doc.id} · {doc.receiptDate || '—'} · ฿{Number(doc.amountThb || doc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                              {doc.id} · {formatDateYMD(doc.receiptDate)} · ฿{Number(doc.amountThb || doc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                             </div>
                           </div>
 
@@ -2406,7 +2401,7 @@ export default function AdminModule() {
                     {renderTrackBadge(doc.track, doc.pettyCashSubType)}
                     <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px]">{doc.docType}</span>
                     <span className="font-bold text-sm text-slate-900">{doc.supplier || '—'}</span>
-                    <span className="text-slate-400">({doc.receiptDate || '—'})</span>
+                    <span className="text-slate-400">({formatDateYMD(doc.receiptDate)})</span>
                   </div>
                   <div className="text-slate-600">{doc.description || '—'} · <span className="font-mono">{doc.fileName}</span></div>
                 </div>
@@ -2752,7 +2747,7 @@ export default function AdminModule() {
 
               {activePayExp.status === 'Paid' ? (
                 <div className="p-4 rounded-xl bg-emerald-100/80 border border-emerald-300 text-emerald-950 font-bold">
-                  ✓ {t.paid} ({activePayExp.paymentDate || '—'})
+                  ✓ {t.paid} ({formatDateYMD(activePayExp.paymentDate)})
                 </div>
               ) : (
                 <>
@@ -2827,7 +2822,7 @@ export default function AdminModule() {
                                 )}
                               </div>
                               <div className="text-slate-500">
-                                {selectedDriveDoc.receiptDate || '—'} · THB {Number(selectedDriveDoc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                {formatDateYMD(selectedDriveDoc.receiptDate)} · THB {Number(selectedDriveDoc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                               </div>
                             </div>
                           )}
@@ -2862,11 +2857,10 @@ export default function AdminModule() {
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                 <div>
                   <label className="font-bold text-slate-600">{L.payDateLabel}</label>
-                  <input
-                    type="date"
+                  <DateInputYMD
                     value={payDateInput}
-                    onChange={e => setPayDateInput(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
+                    onChange={val => setPayDateInput(val)}
+                    className="mt-1 px-3 py-2 rounded-xl border border-slate-300 font-semibold"
                   />
                 </div>
                 <div>
@@ -2927,7 +2921,7 @@ export default function AdminModule() {
             emptyText={L.emptySlips}
             columns={[
               { header: 'ID', accessor: 'id', nowrap: true },
-              { header: 'Date', accessor: 'receiptDate', nowrap: true },
+              { header: 'Date', nowrap: true, render: s => formatDateYMD(s.receiptDate) },
               { header: t.colPayee, accessor: 'supplier' },
               { header: t.colFileName, accessor: 'fileName' },
               { header: L.colAmount, align: 'right', nowrap: true, render: s => <span className="font-bold">THB {Number(s.amount || 0).toFixed(2)}</span> },
@@ -2987,7 +2981,7 @@ export default function AdminModule() {
     );
   }
 
-  // 4.5 PETTY CASH (Clean Header No Title + Inline In/Out Buttons + Split-Screen Edit + Select Dropdown + DrivePreviewBox)
+  // 4.5 PETTY CASH (Clean Header No Title + Inline In/Out Buttons + Split-Screen Edit + Select Dropdown + DateInputYMD + DrivePreviewBox)
   if (activeMenu === 'petty-cash') {
     const pcList = Array.isArray(pettyCash) ? pettyCash : [];
 
@@ -3001,7 +2995,7 @@ export default function AdminModule() {
 
     const getItemYm = (item) => {
       const d = String(item.date || '').trim();
-      if (/^\d{4}-\d{2}/.test(d)) return d.slice(0, 7);
+      if (/^\d{4}[-/]\d{2}/.test(d)) return d.slice(0, 7).replace('/', '-');
       const r = String(item.refNo || '').trim();
       if (/^\d{6}$/.test(r)) return `${r.slice(0, 4)}-${r.slice(4, 6)}`;
       return '';
@@ -3061,7 +3055,7 @@ export default function AdminModule() {
         typeDetail: mode === 'IN'
           ? 'Get money'
           : (presetType || (prefillDoc?.category && prefillDoc.category !== 'Other' ? prefillDoc.category : 'Office supplies')),
-        refNo: dt.slice(0, 7).replace('-', ''),
+        refNo: dt.slice(0, 7).replace(/[-/]/g, ''),
         linkFile: prefillDoc?.fileUrl || '',
         memo: prefillDoc ? `${prefillDoc.supplier || ''} ${prefillDoc.description || ''}`.trim() : '',
         docId: prefillDoc?.id || '',
@@ -3195,7 +3189,7 @@ export default function AdminModule() {
                   <div className="min-w-0">
                     <div className="font-bold text-slate-900 truncate">{doc.supplier || doc.fileName}</div>
                     <div className="text-[11px] text-slate-500 truncate">
-                      {doc.receiptDate || '—'} · ฿{Number(doc.amountThb || doc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      {formatDateYMD(doc.receiptDate)} · ฿{Number(doc.amountThb || doc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </div>
                   </div>
                   <button
@@ -3265,7 +3259,7 @@ export default function AdminModule() {
                     title="คลิกเพื่อแก้ไขรายการนี้"
                   >
                     <td className="py-2.5 px-3 font-mono text-slate-400 whitespace-nowrap">{item.seqNo || item.id}</td>
-                    <td className="py-2.5 px-3 font-mono font-semibold text-slate-700 whitespace-nowrap">{item.date || '—'}</td>
+                    <td className="py-2.5 px-3 font-mono font-semibold text-slate-700 whitespace-nowrap">{formatDateYMD(item.date)}</td>
                     <td className="py-2.5 px-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getPcTypeBadgeClass(item.typeDetail, item.inAmount)}`}>
@@ -3375,12 +3369,11 @@ export default function AdminModule() {
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="font-bold text-slate-600">{L.pcFieldDate}</label>
-                        <input
-                          type="date"
+                        <DateInputYMD
                           required
                           value={pcForm.date}
-                          onChange={e => setPcForm({ ...pcForm, date: e.target.value, refNo: e.target.value.slice(0, 7).replace('-', '') })}
-                          className="w-full mt-1 px-3 py-2 border rounded-lg font-semibold"
+                          onChange={val => setPcForm({ ...pcForm, date: val, refNo: val.slice(0, 7).replace(/[-/]/g, '') })}
+                          className="mt-1 px-3 py-2 border rounded-lg font-semibold"
                         />
                       </div>
                       <div>
@@ -3712,7 +3705,11 @@ function CompanyExpenseForm({ t, L, sourceDoc, suppliers, templates, onCancel, o
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
         <div>
           <label className="text-xs text-slate-500">{t.colDocDate} *</label>
-          <input type="date" value={form.docDate} onChange={e => setForm({ ...form, docDate: e.target.value })} className="w-full mt-1 px-3 py-2 border rounded-lg" />
+          <DateInputYMD
+            value={form.docDate}
+            onChange={val => setForm({ ...form, docDate: val })}
+            className="mt-1 px-3 py-2 border rounded-lg"
+          />
         </div>
         <div>
           <label className="text-xs text-slate-500">{t.colSupplier} *</label>
