@@ -46,7 +46,7 @@ const getPcTypeBadgeClass = (typeDetail, inAmount = 0) => {
   return 'bg-slate-100 text-slate-800 border-slate-200';
 };
 
-function DrivePreviewBox({ url, label }) {
+function DrivePreviewBox({ url, label, date, memo, typeDetail, amount }) {
   const [loading, setLoading] = useState(false);
   const [previewData, setPreviewData] = useState(null);
   const [errMsg, setErrMsg] = useState('');
@@ -64,7 +64,13 @@ function DrivePreviewBox({ url, label }) {
     setErrMsg('');
     setPreviewData(null);
 
-    callGAS('getDriveFilePreview', { fileUrl: raw })
+    callGAS('getDriveFilePreview', {
+      fileUrl: raw,
+      date: date || '',
+      memo: memo || '',
+      typeDetail: typeDetail || '',
+      amount: amount || ''
+    })
       .then((res) => {
         if (cancelled) return;
         if (res?.dataUrl) {
@@ -82,7 +88,7 @@ function DrivePreviewBox({ url, label }) {
       });
 
     return () => { cancelled = true; };
-  }, [url]);
+  }, [url, date, memo, typeDetail, amount]);
 
   if (loading) {
     return (
@@ -3370,6 +3376,10 @@ export default function AdminModule() {
                     <DrivePreviewBox
                       url={rawLink}
                       label={editingPcRow.memo || editingPcRow.typeDetail || `บิล #${editingPcRow.seqNo || editingPcRow.id}`}
+                      date={pcForm.date || editingPcRow.date}
+                      memo={pcForm.memo || editingPcRow.memo}
+                      typeDetail={pcForm.typeDetail || editingPcRow.typeDetail}
+                      amount={pcForm.amount || editingPcRow.outAmount || editingPcRow.inAmount}
                     />
                   </div>
                 )}
