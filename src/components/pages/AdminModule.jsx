@@ -2707,19 +2707,22 @@ export default function AdminModule() {
               columns={[
                 {
                   header: t.colExpenseTitle || 'รายการค่าใช้จ่าย',
-                  render: tpl => (
-                    <div className="min-w-[180px]">
-                      <div className="font-bold text-[#0D3A29] hover:underline">{tpl.title || tpl.Title}</div>
-                      <div className="text-[10.5px] font-mono text-slate-400 mt-0.5">{tpl.id || tpl.ID || '—'}</div>
-                    </div>
-                  )
+                  render: tpl => {
+                    const ttl = tpl.title || tpl.Title || '—';
+                    return (
+                      <div className="max-w-[165px]">
+                        <div className="font-bold text-[#0D3A29] hover:underline truncate" title={ttl}>{ttl}</div>
+                        <div className="text-[10.5px] font-mono text-slate-400 mt-0.5">{tpl.id || tpl.ID || '—'}</div>
+                      </div>
+                    );
+                  }
                 },
                 {
                   header: t.colSupplier || 'คู่ค้าทางธุรกิจ',
                   render: tpl => {
                     const sup = tpl.supplier || tpl.Partner_Name || '—';
                     return (
-                      <div className="font-medium text-slate-800 max-w-[200px] truncate" title={sup}>
+                      <div className="font-medium text-slate-800 max-w-[135px] truncate" title={sup}>
                         {sup}
                       </div>
                     );
@@ -2727,8 +2730,14 @@ export default function AdminModule() {
                 },
                 {
                   header: t.colCategory || 'หมวดหมู่',
-                  accessor: 'accountCode',
-                  nowrap: true
+                  render: tpl => {
+                    const cat = tpl.accountCode || tpl.Accounts_Title || '—';
+                    return (
+                      <div className="max-w-[155px] truncate text-slate-700" title={cat}>
+                        {cat}
+                      </div>
+                    );
+                  }
                 },
                 {
                   header: L.colAmount || 'จำนวนเงินเริ่มต้น',
@@ -2755,7 +2764,7 @@ export default function AdminModule() {
                 {
                   header: 'หมายเหตุ / เงื่อนไข',
                   render: tpl => (
-                    <div className="text-[11px] text-slate-600 max-w-[220px] truncate" title={tpl.remarkMemo || tpl.reasonMemo || ''}>
+                    <div className="text-[11px] text-slate-600 max-w-[125px] truncate" title={tpl.remarkMemo || tpl.reasonMemo || ''}>
                       {tpl.remarkMemo || tpl.reasonMemo || <span className="text-slate-300">—</span>}
                     </div>
                   )
@@ -2773,9 +2782,9 @@ export default function AdminModule() {
                         setCreatingFromDoc(null);
                         setCreatingDirect(true);
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-bold whitespace-nowrap shadow-sm"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-bold whitespace-nowrap shadow-sm"
                     >
-                      ใช้แม่แบบนี้ →
+                      ใช้แม่แบบ →
                     </button>
                   )
                 }
