@@ -691,6 +691,8 @@ export default function AdminModule() {
 
   const [selectedExpIds, setSelectedExpIds] = useState([]);
   const [creatingDirect, setCreatingDirect] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState(null);
+  const [tplSearch, setTplSearch] = useState('');
   const [editingExpId, setEditingExpId] = useState(null);
 
   const [payTab, setPayTab] = useState('WAITING');
@@ -1859,13 +1861,15 @@ export default function AdminModule() {
           t={t}
           L={L}
           sourceDoc={creatingFromDoc}
+          initialTemplate={selectedTemplate}
           suppliers={suppliers}
           templates={templates}
-          onCancel={() => { setCreatingFromDoc(null); setCreatingDirect(false); }}
+          onCancel={() => { setCreatingFromDoc(null); setCreatingDirect(false); setSelectedTemplate(null); }}
           onSave={data => {
             saveCompanyExpense(data, creatingFromDoc);
             setCreatingFromDoc(null);
             setCreatingDirect(false);
+            setSelectedTemplate(null);
             setActiveDocId(null);
             setShowAiInbox(false);
           }}
@@ -2568,7 +2572,7 @@ export default function AdminModule() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setCreatingFromDoc(null); setCreatingDirect(true); }}
+                  onClick={() => { setCreatingFromDoc(null); setSelectedTemplate(null); setCreatingDirect(true); }}
                   className="px-3.5 py-1.5 rounded-lg bg-[#0D3A29] hover:bg-[#15523B] text-white font-extrabold inline-flex items-center gap-1 shadow-sm whitespace-nowrap"
                 >
                   <PlusCircle className="w-3.5 h-3.5 text-emerald-300" />
@@ -2659,24 +2663,115 @@ export default function AdminModule() {
           </>
         ) : (
           <div className="space-y-3">
-            <div className="flex justify-end">
+            <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+                <input
+                  type="search"
+                  placeholder="🔍 ค้นหาชื่อรายการ, คู่ค้า, หมวดหมู่, รหัส ID..."
+                  value={tplSearch}
+                  onChange={e => setTplSearch(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#0D3A29] focus:outline-none min-w-[240px] flex-1 max-w-sm"
+                />
+                <span className="text-slate-500 font-semibold hidden md:inline">
+                  💡 คลิกที่แถวหรือปุ่ม "ใช้แม่แบบนี้" เพื่อเปิดฟอร์มสร้างรายการทันที
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() => setCompanyTab('EXPENSES')}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold"
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold whitespace-nowrap"
               >
                 ← {L.backToListBtn} ({enrichedExpenses.length})
               </button>
             </div>
             <DataTable
-              data={(templates || []).filter(tpl => String(tpl.title || tpl.Title || '').trim() !== '')}
+              data={(templates || [])
+                .filter(tpl => String(tpl.title || tpl.Title || '').trim() !== '')
+                .filter(tpl => {
+                  const q = tplSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  const hay = [
+                    tpl.id, tpl.ID,
+                    tpl.title, tpl.Title,
+                    tpl.supplier, tpl.Partner_Name,
+                    tpl.accountCode, tpl.Accounts_Title,
+                    tpl.remarkMemo, tpl.reasonMemo
+                  ].join(' ').toLowerCase();
+                  return hay.includes(q);
+                })}
+              onRowClick={(tpl) => {
+                setSelectedTemplate(tpl);
+                setCreatingFromDoc(null);
+                setCreatingDirect(true);
+              }}
               columns={[
-                { header: 'ID', accessor: 'id', nowrap: true },
-                { header: t.colExpenseTitle, render: tpl => <span className="font-bold">{tpl.title}</span> },
-                { header: t.colSupplier, accessor: 'supplier' },
-                { header: t.colCategory, accessor: 'accountCode', nowrap: true },
-                { header: 'Dept', accessor: 'department', nowrap: true },
-                { header: L.colAmount, align: 'right', nowrap: true, render: tpl => <span className="font-bold">฿ {Number(tpl.defaultAmount || 0).toFixed(2)}</span> }
+                {
+                  header: t.colExpenseTitle || 'รายการค่าใช้จ่าย',
+                  render: tpl => (
+                    <div className="min-w-[180px]">
+                      <div className="font-bold text-[#0D3A29] hover:underline">{tpl.title || tpl.Title}</div>
+                      <div className="text-[10.5px] font-mono text-slate-400 mt-0.5">{tpl.id || tpl.ID || '—'}</div>
+                    </div>
+                  )
+                },
+                {
+                  header: t.colSupplier || 'คู่ค้าทางธุรกิจ',
+                  render: tpl => <span className="font-medium text-slate-800">{tpl.supplier || tpl.Partner_Name || '—'}</span>
+                },
+                {
+                  header: t.colCategory || 'หมวดหมู่',
+                  accessor: 'accountCode',
+                  nowrap: true
+                },
+                {
+                  header: L.colAmount || 'จำนวนเงินเริ่มต้น',
+                  align: 'right',
+                  nowrap: true,
+                  render: tpl => {
+                    const amt = Number(tpl.defaultAmount || tpl.Grand_Total_Amount_THB || 0);
+                    return amt > 0
+                      ? <span className="font-extrabold text-slate-900">฿ {amt.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      : <span className="text-[11px] text-slate-400 italic">กรอกตามบิล</span>;
+                  }
+                },
+                {
+                  header: 'WHT',
+                  align: 'right',
+                  nowrap: true,
+                  render: tpl => {
+                    const wht = Number(tpl.whtAmount || tpl.WHT_THB || 0);
+                    return wht > 0
+                      ? <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[11px]">฿ {wht.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      : <span className="text-slate-300">—</span>;
+                  }
+                },
+                {
+                  header: 'หมายเหตุ / เงื่อนไข',
+                  render: tpl => (
+                    <div className="text-[11px] text-slate-600 max-w-[220px] truncate" title={tpl.remarkMemo || tpl.reasonMemo || ''}>
+                      {tpl.remarkMemo || tpl.reasonMemo || <span className="text-slate-300">—</span>}
+                    </div>
+                  )
+                },
+                {
+                  header: L.colActions || 'จัดการ',
+                  align: 'right',
+                  nowrap: true,
+                  render: tpl => (
+                    <button
+                      type="button"
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        setSelectedTemplate(tpl);
+                        setCreatingFromDoc(null);
+                        setCreatingDirect(true);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-bold whitespace-nowrap shadow-sm"
+                    >
+                      ใช้แม่แบบนี้ →
+                    </button>
+                  )
+                }
               ]}
             />
           </div>
@@ -3647,22 +3742,28 @@ export default function AdminModule() {
   return null;
 }
 
-function CompanyExpenseForm({ t, L, sourceDoc, suppliers, templates, onCancel, onSave }) {
+function CompanyExpenseForm({ t, L, sourceDoc, initialTemplate, suppliers, templates, onCancel, onSave }) {
   const { notify, refreshAllData } = useAccounting();
-  const [tplId, setTplId] = useState('');
+  const [tplId, setTplId] = useState(initialTemplate?.id || initialTemplate?.ID || '');
   const [saveAsTemplate, setSaveAsTemplate] = useState(false);
   const [savingForm, setSavingForm] = useState(false);
   const [form, setForm] = useState({
     docDate: sourceDoc?.receiptDate || new Date().toISOString().slice(0, 10),
-    supplier: sourceDoc?.supplier || '',
-    title: sourceDoc?.description || '',
-    department: 'General',
-    category: sourceDoc?.category || 'Other',
+    supplier: initialTemplate?.supplier || initialTemplate?.Partner_Name || sourceDoc?.supplier || '',
+    title: initialTemplate?.reasonMemo || initialTemplate?.title || initialTemplate?.Title || sourceDoc?.description || '',
+    department: initialTemplate?.department || 'General',
+    category: initialTemplate?.accountCode || initialTemplate?.Accounts_Title || sourceDoc?.category || 'Other',
     paymentMethod: 'Bank_Transfer',
-    grossAmount: sourceDoc?.amountThb || 0,
+    grossAmount: sourceDoc?.amountThb || Number(initialTemplate?.defaultAmount || initialTemplate?.Grand_Total_Amount_THB || 0),
     vatAmount: sourceDoc?.vat || 0,
-    whtAmount: sourceDoc?.wht || 0
+    whtAmount: Number(initialTemplate?.whtAmount || initialTemplate?.WHT_THB || sourceDoc?.wht || 0)
   });
+
+  useEffect(() => {
+    if (initialTemplate?.remarkMemo) {
+      notify(L.tplConditionToast.replace('{remark}', initialTemplate.remarkMemo), 'warning');
+    }
+  }, [initialTemplate, L.tplConditionToast, notify]);
 
   const validTemplates = useMemo(
     () => (templates || []).filter(tpl => String(tpl.title || tpl.Title || '').trim() !== ''),
