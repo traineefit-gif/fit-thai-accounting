@@ -1204,16 +1204,26 @@ export default function AdminModule() {
               header: L.colAmount,
               align: 'right',
               nowrap: true,
-              render: d => (
-                <div>
-                  <div className="font-extrabold text-slate-900">
-                    {d.currency || 'THB'} {Number(d.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              render: d => {
+                const curr = String(d.currency || 'THB').toUpperCase().trim() || 'THB';
+                const amt = Number(d.amount || 0);
+                const amtThb = Number(d.amountThb || amt || 0);
+                return (
+                  <div>
+                    <div className="font-extrabold text-slate-900">
+                      {curr} {amt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                    {curr !== 'THB' && amtThb > 0 && (
+                      <div className="text-[10.5px] font-bold text-emerald-700">
+                        ≈ ฿ {amtThb.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                    )}
+                    {Array.isArray(d.items) && d.items.length > 0 && (
+                      <div className="text-[10px] font-bold text-teal-700">{d.items.length} items</div>
+                    )}
                   </div>
-                  {Array.isArray(d.items) && d.items.length > 0 && (
-                    <div className="text-[10px] font-bold text-teal-700">{d.items.length} items</div>
-                  )}
-                </div>
-              )
+                );
+              }
             },
             {
               header: L.colLinkStatus,
@@ -1379,12 +1389,56 @@ export default function AdminModule() {
                   </datalist>
                 </div>
 
-                {docEditForm.OriginalCurrency && docEditForm.OriginalCurrency !== 'THB' && (
-                  <div className="p-3 rounded-xl bg-sky-50/90 border border-sky-200 space-y-2">
-                    <div className="flex items-center justify-between">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-600">{L.refNoLabel}</label>
+                    <input
+                      type="text"
+                      value={docEditForm.RefNo}
+                      onChange={e => setDocEditForm({ ...docEditForm, RefNo: e.target.value })}
+                      className="w-full mt-1 px-3 py-2 border rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-600">สกุลเงินตามบิล (Currency)</label>
+                    <select
+                      value={docEditForm.OriginalCurrency || 'THB'}
+                      onChange={e => {
+                        const newCurr = e.target.value;
+                        const defaultRate = newCurr === 'THB' ? 1 : newCurr === 'USD' ? 34.5 : newCurr === 'JPY' ? 0.23 : newCurr === 'EUR' ? 37.0 : 1;
+                        const origAmt = Number(docEditForm.OriginalAmount || docEditForm.Amount || 0);
+                        const thbAmt = newCurr === 'THB' ? origAmt : Math.round(origAmt * defaultRate * 100) / 100;
+                        setDocEditForm({
+                          ...docEditForm,
+                          OriginalCurrency: newCurr,
+                          OriginalAmount: origAmt,
+                          ExchangeRateUsed: defaultRate,
+                          Currency: 'THB',
+                          Amount: thbAmt
+                        });
+                      }}
+                      className="w-full mt-1 px-3 py-2 border rounded-lg bg-white font-bold text-slate-800"
+                    >
+                      <option value="THB">THB (฿ บาท)</option>
+                      <option value="USD">USD ($ ดอลลาร์สหรัฐ)</option>
+                      <option value="JPY">JPY (¥ เยนญี่ปุ่น)</option>
+                      <option value="EUR">EUR (€ ยูโร)</option>
+                      <option value="SGD">SGD (S$ สิงคโปร์)</option>
+                      <option value="CNY">CNY (¥ หยวนจีน)</option>
+                      <option value="GBP">GBP (£ ปอนด์)</option>
+                      {docEditForm.OriginalCurrency && !['THB', 'USD', 'JPY', 'EUR', 'SGD', 'CNY', 'GBP'].includes(docEditForm.OriginalCurrency) && (
+                        <option value={docEditForm.OriginalCurrency}>{docEditForm.OriginalCurrency}</option>
+                      )}
+                    </select>
+                  </div>
+                </div>
+
+                {docEditForm.OriginalCurrency && docEditForm.OriginalCurrency !== 'THB' ? (
+                  <div className="p-3 rounded-xl bg-sky-50/90 border border-sky-200 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-extrabold text-sky-900">{L.fxBoxTitle}</span>
                       <span className="px-2 py-0.5 rounded bg-sky-200/80 text-sky-950 font-mono font-bold text-[10px]">
-                        {docEditForm.OriginalCurrency} ➔ THB
+                        {docEditForm.OriginalCurrency} {Number(docEditForm.OriginalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ➔ ฿ {Number(docEditForm.Amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </div>
                     <div className="grid grid-cols-3 gap-2">
@@ -1429,29 +1483,23 @@ export default function AdminModule() {
                     </div>
                     <div className="text-[10.5px] text-sky-800/80">{L.fxApplyNote}</div>
                   </div>
-                )}
-
-                <div className="grid grid-cols-2 gap-3">
+                ) : (
                   <div>
-                    <label className="font-bold text-slate-600">{L.refNoLabel}</label>
-                    <input
-                      type="text"
-                      value={docEditForm.RefNo}
-                      onChange={e => setDocEditForm({ ...docEditForm, RefNo: e.target.value })}
-                      className="w-full mt-1 px-3 py-2 border rounded-lg bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-slate-600">{L.totalAmountLabel} (THB)</label>
+                    <div className="flex items-center justify-between">
+                      <label className="font-bold text-slate-600">{L.totalAmountLabel} (THB)</label>
+                      <span className="text-[11px] font-extrabold text-emerald-700">
+                        ฿ {Number(docEditForm.Amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
                     <input
                       type="number"
                       step="0.01"
                       value={docEditForm.Amount}
-                      onChange={e => setDocEditForm({ ...docEditForm, Amount: Number(e.target.value) })}
+                      onChange={e => setDocEditForm({ ...docEditForm, Amount: Number(e.target.value), OriginalAmount: Number(e.target.value) })}
                       className="w-full mt-1 px-3 py-2 border rounded-lg bg-white font-extrabold text-emerald-800"
                     />
                   </div>
-                </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
