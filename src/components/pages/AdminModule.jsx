@@ -226,7 +226,7 @@ const UI_TXT = {
     colCategory: 'หมวดหมู่',
     colStatus: 'สถานะ',
     aiMatchedNote: '✨ AI จับคู่ชุดเอกสาร',
-    noBundleNote: '— ยังไม่มีเอกสารแนบในชุด —',
+    noBundleNote: 'ยังไม่มีเอกสารแนบ',
     waitDocNote: '⚠ รอเอกสารจาก List Document',
     statusWaitDoc: 'รอตรวจสอบเอกสาร',
     sendPayBtn: 'ส่งชำระเงิน',
@@ -396,7 +396,7 @@ const UI_TXT = {
     colCategory: 'Category',
     colStatus: 'Status',
     aiMatchedNote: '✨ AI Matched Bundle',
-    noBundleNote: '— No documents attached yet —',
+    noBundleNote: 'No docs attached',
     waitDocNote: '⚠ Awaiting doc from List Document',
     statusWaitDoc: 'Pending Docs',
     sendPayBtn: 'Send to Pay',
@@ -566,7 +566,7 @@ const UI_TXT = {
     colCategory: '勘定科目',
     colStatus: 'ステータス',
     aiMatchedNote: '✨ AI 書類セット照合済み',
-    noBundleNote: '— 添付書類なし —',
+    noBundleNote: '添付書類なし',
     waitDocNote: '⚠ List Document からの書類待ち',
     statusWaitDoc: '書類確認待ち',
     sendPayBtn: '支払いへ送信',
@@ -2332,7 +2332,7 @@ export default function AdminModule() {
               </div>
             ) : (
               <div>
-                <div className="text-[11px] text-slate-400">{L.noBundleNote}</div>
+                <div className="text-[11px] text-slate-400 whitespace-nowrap">{L.noBundleNote}</div>
                 <div className="text-[10.5px] font-bold text-amber-700 mt-0.5">
                   {L.waitDocNote}
                 </div>
@@ -2429,131 +2429,132 @@ export default function AdminModule() {
 
         {companyTab === 'EXPENSES' ? (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div
+            {/* 1. แถบสรุปสถานะแนวนอน (Compact Status Bar แถวเดียวกัน) */}
+            <div className="bg-white border border-slate-200 rounded-xl p-1.5 flex flex-wrap lg:flex-nowrap items-center gap-1.5 shadow-sm">
+              <button
+                type="button"
                 onClick={() => setBucketFilter('ALL')}
-                className={`p-3.5 rounded-xl bg-white cursor-pointer transition border ${bucketFilter === 'ALL' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-slate-200 hover:shadow-sm'}`}
+                className={`flex-1 min-w-[160px] px-3 py-2 rounded-lg flex items-center justify-between gap-2 transition text-left ${
+                  bucketFilter === 'ALL'
+                    ? 'bg-[#0D3A29] text-white shadow-sm'
+                    : 'hover:bg-slate-50 text-slate-700'
+                }`}
               >
-                <div className="text-xs font-bold text-slate-500">{L.ceCardAll}</div>
-                <div className="flex items-baseline justify-between mt-1.5">
-                  <span className="text-2xl font-black text-slate-900">{baseForKpi.length}</span>
-                  <span className="text-sm font-extrabold text-[#0D3A29]">฿ {sumGross(baseForKpi).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold whitespace-nowrap">{L.ceCardAll}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                    bucketFilter === 'ALL' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-800'
+                  }`}>
+                    {baseForKpi.length}
+                  </span>
                 </div>
-              </div>
+                <span className={`text-xs font-extrabold whitespace-nowrap ${
+                  bucketFilter === 'ALL' ? 'text-emerald-200' : 'text-[#0D3A29]'
+                }`}>
+                  ฿ {sumGross(baseForKpi).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </span>
+              </button>
 
-              <div
+              <button
+                type="button"
                 onClick={() => setBucketFilter(bucketFilter === 'INCOMPLETE' ? 'ALL' : 'INCOMPLETE')}
-                className={`p-3.5 rounded-xl bg-[#FFFDF8] cursor-pointer transition border ${bucketFilter === 'INCOMPLETE' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-amber-200 hover:shadow-sm'}`}
+                className={`flex-1 min-w-[175px] px-3 py-2 rounded-lg flex items-center justify-between gap-2 transition text-left ${
+                  bucketFilter === 'INCOMPLETE'
+                    ? 'bg-amber-500 text-slate-950 shadow-sm'
+                    : 'bg-amber-50/50 hover:bg-amber-50 text-amber-900 border border-amber-200/70'
+                }`}
               >
-                <div className="text-xs font-bold text-amber-800">{L.ceCardInc}</div>
-                <div className="flex items-baseline justify-between mt-1.5">
-                  <span className="text-2xl font-black text-amber-600">{incompleteList.length}</span>
-                  <span className="text-sm font-extrabold text-amber-900">฿ {sumGross(incompleteList).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold whitespace-nowrap">{L.ceCardInc}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                    bucketFilter === 'INCOMPLETE' ? 'bg-black/15 text-slate-950' : 'bg-amber-100 text-amber-800'
+                  }`}>
+                    {incompleteList.length}
+                  </span>
                 </div>
-              </div>
+                <span className="text-xs font-extrabold whitespace-nowrap">
+                  ฿ {sumGross(incompleteList).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </span>
+              </button>
 
-              <div
+              <button
+                type="button"
                 onClick={() => setBucketFilter(bucketFilter === 'CONFIRMED' ? 'ALL' : 'CONFIRMED')}
-                className={`p-3.5 rounded-xl bg-[#F6FCF8] cursor-pointer transition border ${bucketFilter === 'CONFIRMED' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-emerald-200 hover:shadow-sm'}`}
+                className={`flex-1 min-w-[165px] px-3 py-2 rounded-lg flex items-center justify-between gap-2 transition text-left ${
+                  bucketFilter === 'CONFIRMED'
+                    ? 'bg-emerald-700 text-white shadow-sm'
+                    : 'bg-emerald-50/50 hover:bg-emerald-50 text-emerald-900 border border-emerald-200/70'
+                }`}
               >
-                <div className="text-xs font-bold text-emerald-800">{L.ceCardReady}</div>
-                <div className="flex items-baseline justify-between mt-1.5">
-                  <span className="text-2xl font-black text-emerald-700">{readyList.length}</span>
-                  <span className="text-sm font-extrabold text-emerald-800">฿ {sumGross(readyList).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold whitespace-nowrap">{L.ceCardReady}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                    bucketFilter === 'CONFIRMED' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
+                  }`}>
+                    {readyList.length}
+                  </span>
                 </div>
-              </div>
+                <span className={`text-xs font-extrabold whitespace-nowrap ${
+                  bucketFilter === 'CONFIRMED' ? 'text-emerald-100' : 'text-emerald-800'
+                }`}>
+                  ฿ {sumGross(readyList).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </span>
+              </button>
 
-              <div
+              <button
+                type="button"
                 onClick={() => setBucketFilter(bucketFilter === 'SENT_PAID' ? 'ALL' : 'SENT_PAID')}
-                className={`p-3.5 rounded-xl bg-[#F8F6FF] cursor-pointer transition border ${bucketFilter === 'SENT_PAID' ? 'border-2 border-[#0D3A29] shadow-sm' : 'border-purple-200 hover:shadow-sm'}`}
+                className={`flex-1 min-w-[165px] px-3 py-2 rounded-lg flex items-center justify-between gap-2 transition text-left ${
+                  bucketFilter === 'SENT_PAID'
+                    ? 'bg-purple-700 text-white shadow-sm'
+                    : 'bg-purple-50/50 hover:bg-purple-50 text-purple-900 border border-purple-200/70'
+                }`}
               >
-                <div className="text-xs font-bold text-purple-800">{L.ceCardPaid}</div>
-                <div className="flex items-baseline justify-between mt-1.5">
-                  <span className="text-2xl font-black text-purple-700">{sentPaidList.length}</span>
-                  <span className="text-sm font-extrabold text-purple-900">฿ {sumGross(sentPaidList).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold whitespace-nowrap">{L.ceCardPaid}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                    bucketFilter === 'SENT_PAID' ? 'bg-white/20 text-white' : 'bg-purple-100 text-purple-800'
+                  }`}>
+                    {sentPaidList.length}
+                  </span>
                 </div>
-              </div>
+                <span className={`text-xs font-extrabold whitespace-nowrap ${
+                  bucketFilter === 'SENT_PAID' ? 'text-purple-100' : 'text-purple-800'
+                }`}>
+                  ฿ {sumGross(sentPaidList).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </span>
+              </button>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  onClick={() => setTypeFilter('ALL')}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold border transition ${
-                    typeFilter === 'ALL'
-                      ? 'bg-[#0D3A29] text-white border-[#0D3A29] shadow-sm'
-                      : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
-                  }`}
-                >
-                  {L.pillAll} ({enrichedExpenses.length})
-                </button>
-                <button
-                  onClick={() => setTypeFilter('COMPANY_DIRECT')}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold border transition ${
-                    typeFilter === 'COMPANY_DIRECT'
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                      : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
-                  }`}
-                >
-                  {L.pillCompany} ({enrichedExpenses.filter(e => e.originType === 'COMPANY_DIRECT').length})
-                </button>
-                <button
-                  onClick={() => setTypeFilter('STAFF_REIMBURSEMENT')}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold border transition ${
-                    typeFilter === 'STAFF_REIMBURSEMENT'
-                      ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
-                      : 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100'
-                  }`}
-                >
-                  {L.pillStaff} ({enrichedExpenses.filter(e => e.originType === 'STAFF_REIMBURSEMENT').length})
-                </button>
-                <button
-                  onClick={() => setTypeFilter('PETTY_CASH_SALE')}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold border transition ${
-                    typeFilter === 'PETTY_CASH_SALE'
-                      ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
-                      : 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100'
-                  }`}
-                >
-                  {L.pillSalesPc} ({enrichedExpenses.filter(e => e.originType === 'PETTY_CASH_SALE' || e.originType === 'STAFF_PETTY_CASH').length})
-                </button>
-                <button
-                  onClick={() => setTypeFilter('PETTY_CASH_BUYING')}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold border transition ${
-                    typeFilter === 'PETTY_CASH_BUYING'
-                      ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
-                      : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-                  }`}
-                >
-                  {L.pillBuyingPc} ({enrichedExpenses.filter(e => e.originType === 'PETTY_CASH_BUYING').length})
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
+            {/* 2. Toolbar เดียวจบใน 1 บรรทัด */}
+            <div className="bg-white border border-slate-200 rounded-xl px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
                 <input
                   type="search"
                   placeholder={L.searchExpPlaceholder}
                   value={expSearch}
                   onChange={e => setExpSearch(e.target.value)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white min-w-[190px]"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#0D3A29] focus:outline-none min-w-[210px] flex-1 max-w-xs"
                 />
-                <input
-                  type="month"
-                  value={expMonth}
-                  onChange={e => setExpMonth(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
-                />
-                {expMonth && (
-                  <button onClick={() => setExpMonth('')} className="px-2.5 py-1.5 rounded-lg border bg-slate-100 font-semibold">{L.allMonths}</button>
-                )}
-                <label className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer font-semibold">
-                  <input type="checkbox" checked={groupByStatus} onChange={e => setGroupByStatus(e.target.checked)} />
-                  <span>{L.groupByStatus}</span>
-                </label>
+                <select
+                  value={typeFilter}
+                  onChange={e => setTypeFilter(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 cursor-pointer"
+                >
+                  <option value="ALL">{L.pillAll} ({enrichedExpenses.length})</option>
+                  <option value="COMPANY_DIRECT">{L.pillCompany} ({enrichedExpenses.filter(e => e.originType === 'COMPANY_DIRECT').length})</option>
+                  <option value="STAFF_REIMBURSEMENT">{L.pillStaff} ({enrichedExpenses.filter(e => e.originType === 'STAFF_REIMBURSEMENT').length})</option>
+                  <option value="PETTY_CASH_SALE">{L.pillSalesPc} ({enrichedExpenses.filter(e => e.originType === 'PETTY_CASH_SALE' || e.originType === 'STAFF_PETTY_CASH').length})</option>
+                  <option value="PETTY_CASH_BUYING">{L.pillBuyingPc} ({enrichedExpenses.filter(e => e.originType === 'PETTY_CASH_BUYING').length})</option>
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setShowAiInbox(!showAiInbox)}
                   className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-extrabold inline-flex items-center gap-1"
+                  title={L.unmatchedBtn}
                 >
                   <Inbox className="w-3.5 h-3.5" />
                   <span>({unmatchedCompanyDocs.length})</span>
@@ -2561,14 +2562,14 @@ export default function AdminModule() {
                 <button
                   type="button"
                   onClick={() => setCompanyTab(companyTab === 'TEMPLATES' ? 'EXPENSES' : 'TEMPLATES')}
-                  className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold"
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold whitespace-nowrap"
                 >
                   📋 {companyTab === 'TEMPLATES' ? L.backToListBtn : `${L.stdTplBtn} (${templates.length})`}
                 </button>
                 <button
                   type="button"
                   onClick={() => { setCreatingFromDoc(null); setCreatingDirect(true); }}
-                  className="px-3 py-1.5 rounded-lg bg-[#0D3A29] hover:bg-[#15523B] text-white font-extrabold inline-flex items-center gap-1 shadow-sm"
+                  className="px-3.5 py-1.5 rounded-lg bg-[#0D3A29] hover:bg-[#15523B] text-white font-extrabold inline-flex items-center gap-1 shadow-sm whitespace-nowrap"
                 >
                   <PlusCircle className="w-3.5 h-3.5 text-emerald-300" />
                   <span>{L.createCeBtn}</span>
@@ -2578,8 +2579,27 @@ export default function AdminModule() {
 
             <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
               <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-extrabold text-slate-800">{L.listExpHeader} · {filteredExpenses.length} {L.unitItems})</span>
-                <span className="text-slate-500 text-[11px]">{L.listExpTip}</span>
+                <div className="flex items-center gap-2">
+                  <span className="font-extrabold text-slate-800">{L.listExpHeader} · {filteredExpenses.length} {L.unitItems})</span>
+                  <span className="text-slate-400 text-[11px] hidden xl:inline">{L.listExpTip}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="month"
+                    value={expMonth}
+                    onChange={e => setExpMonth(e.target.value)}
+                    className="px-2 py-1 rounded-lg border border-slate-300 bg-white text-[11px]"
+                  />
+                  {expMonth && (
+                    <button onClick={() => setExpMonth('')} className="px-2 py-1 rounded-lg border bg-slate-100 font-semibold text-[11px]">
+                      {L.allMonths}
+                    </button>
+                  )}
+                  <label className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white inline-flex items-center gap-1.5 cursor-pointer font-semibold text-[11px]">
+                    <input type="checkbox" checked={groupByStatus} onChange={e => setGroupByStatus(e.target.checked)} />
+                    <span>{L.groupByStatus}</span>
+                  </label>
+                </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left">
