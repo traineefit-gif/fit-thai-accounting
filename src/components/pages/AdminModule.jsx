@@ -2716,6 +2716,7 @@ export default function AdminModule() {
                 },
                 {
                   header: t.colSupplier || 'คู่ค้าทางธุรกิจ',
+                  nowrap: true,
                   render: tpl => <span className="font-medium text-slate-800">{tpl.supplier || tpl.Partner_Name || '—'}</span>
                 },
                 {
