@@ -1728,7 +1728,7 @@ export default function AdminModule() {
             { header: t.colSettlementNo, render: s => <span className="font-bold">{s.id}</span>, nowrap: true },
             { header: t.staffSection, accessor: 'staff', nowrap: true },
             { header: t.colSubmittedOn, nowrap: true, render: s => formatDateYMD(s.submittedOn) },
-            { header: t.colTotalReimburse, align: 'right', nowrap: true, render: s => <span className="font-bold">THB {Number(s.totalAmount || 0).toFixed(2)}</span> },
+            { header: t.colTotalReimburse, align: 'right', nowrap: true, render: s => <span className="font-bold">THB {Number(s.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
             { header: t.colStatus, nowrap: true, render: s => <StatusBadge status={s.status} /> },
             {
               header: t.colActions, align: 'right', nowrap: true,
@@ -1944,7 +1944,7 @@ export default function AdminModule() {
                 <div className="p-2.5 bg-white rounded border text-slate-700">{activeDoc.description || '—'}</div>
                 <div className="font-bold text-emerald-700 text-lg pt-2 border-t flex justify-between">
                   <span>{t.colNetAmount}</span>
-                  <span>THB {Number(activeDoc.amountThb || 0).toFixed(2)}</span>
+                  <span>THB {Number(activeDoc.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
               </div>
             </div>
@@ -1965,7 +1965,7 @@ export default function AdminModule() {
                     <div key={exp.id} className="p-3 bg-white border rounded-lg flex justify-between items-center text-xs">
                       <div>
                         <div className="font-bold">{exp.title}</div>
-                        <div className="text-slate-500">{exp.shortId} · {exp.supplier} · THB {Number(exp.grossAmount || 0).toFixed(2)}</div>
+                        <div className="text-slate-500">{exp.shortId} · {exp.supplier} · THB {Number(exp.grossAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                       </div>
                       <button
                         onClick={() => {
@@ -3080,7 +3080,7 @@ export default function AdminModule() {
               { header: 'Date', nowrap: true, render: s => formatDateYMD(s.receiptDate) },
               { header: t.colPayee, accessor: 'supplier' },
               { header: t.colFileName, accessor: 'fileName' },
-              { header: L.colAmount, align: 'right', nowrap: true, render: s => <span className="font-bold">THB {Number(s.amount || 0).toFixed(2)}</span> },
+              { header: L.colAmount, align: 'right', nowrap: true, render: s => <span className="font-bold">THB {Number(s.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
               {
                 header: t.colActions, align: 'right', nowrap: true,
                 render: s => (
@@ -3103,7 +3103,7 @@ export default function AdminModule() {
               { header: t.colRefNo, render: e => e.settlementId || e.shortId, nowrap: true },
               { header: t.colPayee, accessor: 'supplier' },
               { header: t.colDescription, accessor: 'title' },
-              { header: t.colNetPayable, align: 'right', nowrap: true, render: e => <span className="font-bold">THB {Number(e.netPayable || e.grossAmount || 0).toFixed(2)}</span> },
+              { header: t.colNetPayable, align: 'right', nowrap: true, render: e => <span className="font-bold">THB {Number(e.netPayable || e.grossAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
               {
                 header: t.colSlipStatus, nowrap: true,
                 render: e => {
@@ -3748,7 +3748,7 @@ export default function AdminModule() {
                 },
                 { header: t.colDocType, accessor: 'docType', nowrap: true },
                 { header: t.colSupplier, accessor: 'supplier' },
-                { header: t.colAmountThb, align: 'right', nowrap: true, render: d => `THB ${Number(d.amountThb || 0).toFixed(2)}` },
+                { header: t.colAmountThb, align: 'right', nowrap: true, render: d => `THB ${Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
                 { header: t.colLinkedExp, render: d => d.expenseId || '-', nowrap: true }
               ]}
             />
