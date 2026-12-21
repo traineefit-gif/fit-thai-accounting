@@ -2716,8 +2716,14 @@ export default function AdminModule() {
                 },
                 {
                   header: t.colSupplier || 'คู่ค้าทางธุรกิจ',
-                  nowrap: true,
-                  render: tpl => <span className="font-medium text-slate-800">{tpl.supplier || tpl.Partner_Name || '—'}</span>
+                  render: tpl => {
+                    const sup = tpl.supplier || tpl.Partner_Name || '—';
+                    return (
+                      <div className="font-medium text-slate-800 max-w-[200px] truncate" title={sup}>
+                        {sup}
+                      </div>
+                    );
+                  }
                 },
                 {
                   header: t.colCategory || 'หมวดหมู่',
