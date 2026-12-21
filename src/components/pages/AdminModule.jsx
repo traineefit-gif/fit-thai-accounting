@@ -1097,8 +1097,16 @@ export default function AdminModule() {
     const confirmedList = trackScopedDocs.filter(d => d.status === 'Confirmed');
     const baseDocs = docTab === 'PENDING' ? pendingList : confirmedList;
 
+    const isPettyCashDoc = (d) =>
+      String(d.track || '').toUpperCase().includes('PETTY') ||
+      String(d.docType || '').toUpperCase().includes('PETTY') ||
+      Boolean(d.pettyCashSubType);
+
     const filteredDocs = baseDocs.filter(d => {
-      if (!isStaffDocMenu && docTrackFilter !== 'ALL' && d.track !== docTrackFilter) return false;
+      if (!isStaffDocMenu && docTrackFilter !== 'ALL') {
+        if (docTrackFilter === 'PETTY_CASH' && !isPettyCashDoc(d)) return false;
+        if (docTrackFilter === 'COMPANY' && isPettyCashDoc(d)) return false;
+      }
       const q = docSearch.trim().toLowerCase();
       if (q) {
         const hay = [d.id, d.supplier, d.description, d.fileName, d.invoiceNo, d.staffName].join(' ').toLowerCase();
@@ -1150,8 +1158,8 @@ export default function AdminModule() {
                 className="px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold"
               >
                 <option value="ALL">{L.filterAll} ({baseDocs.length})</option>
-                <option value="COMPANY">{L.filterCompany} ({baseDocs.filter(d => d.track === 'COMPANY').length})</option>
-                <option value="PETTY_CASH">{L.filterPetty} ({baseDocs.filter(d => d.track === 'PETTY_CASH').length})</option>
+                <option value="COMPANY">{L.filterCompany} ({baseDocs.filter(d => !isPettyCashDoc(d)).length})</option>
+                <option value="PETTY_CASH">{L.filterPetty} ({baseDocs.filter(isPettyCashDoc).length})</option>
               </select>
             )}
             <input
