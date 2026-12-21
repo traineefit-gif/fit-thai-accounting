@@ -1743,16 +1743,40 @@ export default function AdminModule() {
           ]}
         />
         {viewingSet && (
-          <Modal title={`${t.settlements}: ${viewingSet.id}`} onClose={() => setViewingSet(null)}>
+          <Modal title={`${t.settlements}: ${viewingSet.id}`} onClose={() => setViewingSet(null)} maxWidth="max-w-2xl">
             <div className="space-y-3 text-xs">
-              <div className="p-3 bg-slate-50 rounded-xl font-bold">{viewingSet.staff} · THB {Number(viewingSet.totalAmount || 0).toFixed(2)}</div>
-              {documents.filter(d => (viewingSet.receiptIds || []).includes(d.id)).map(d => (
-                <div key={d.id} className="p-2.5 border rounded-lg flex justify-between">
-                  <span>{d.supplier} ({formatDateYMD(d.receiptDate)})</span>
-                  <span className="font-bold">THB {Number(d.amountThb || 0).toFixed(2)}</span>
-                </div>
-              ))}
-              {viewingSet.status === 'Submitted' && (
+              <div className="p-3 bg-slate-50 rounded-xl font-bold flex justify-between items-center">
+                <span>{viewingSet.staff} · THB {Number(viewingSet.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                <span className="text-slate-500 font-normal">
+                  {documents.filter(d => (viewingSet.receiptIds || []).includes(d.id)).length} รายการ
+                </span>
+              </div>
+
+              <div className="max-h-[55vh] overflow-y-auto space-y-2 pr-1">
+                {documents.filter(d => (viewingSet.receiptIds || []).includes(d.id)).map(d => (
+                  <div key={d.id} className="p-2.5 border rounded-lg flex justify-between items-center gap-2 bg-white">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-800 truncate">{d.supplier} ({formatDateYMD(d.receiptDate)})</div>
+                      {d.description && <div className="text-[11px] text-slate-400 truncate">{d.description}</div>}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-bold">THB {Number(d.amountThb || d.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                      {d.fileUrl && (
+                        <a
+                          href={d.fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold"
+                        >
+                          ดูบิล
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {viewingSet.status === 'Submitted' ? (
                 <div className="space-y-2 pt-2 border-t">
                   <div className="flex gap-2">
                     <input type="text" placeholder="..." value={returnReason} onChange={e => setReturnReason(e.target.value)} className="flex-1 px-3 py-2 border rounded-lg" />
@@ -1760,6 +1784,12 @@ export default function AdminModule() {
                   </div>
                   <button onClick={() => { approveSettlement(viewingSet); setViewingSet(null); }} className="w-full py-2.5 bg-[#0F4C3A] text-white rounded-xl font-bold">
                     ✓ {t.approve}
+                  </button>
+                </div>
+              ) : (
+                <div className="pt-2 border-t flex justify-end">
+                  <button onClick={() => setViewingSet(null)} className="px-4 py-2 rounded-xl border border-slate-300 font-bold hover:bg-slate-50">
+                    ปิด
                   </button>
                 </div>
               )}
