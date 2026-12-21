@@ -1029,63 +1029,6 @@ export default function AdminModule() {
     }
   };
 
-  const AdminFlowBanner = () => (
-    <div className="bg-gradient-to-r from-[#0D3A29] via-[#134D37] to-[#1A5E44] text-white rounded-xl px-3.5 py-2 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-extrabold text-emerald-300 tracking-wide uppercase">
-          AI AUTO-MATCH
-        </span>
-        <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] text-emerald-100/90 bg-white/10 px-2.5 py-0.5 rounded-md">
-          <span>1. Docs ({confirmedCompanyDocs.length})</span>
-          <span className="text-emerald-300">➔</span>
-          <span className="font-bold text-white">2. AI Bundle</span>
-          <span className="text-emerald-300">➔</span>
-          <span>3. Expenses ({enrichedExpenses.length})</span>
-        </span>
-        <button
-          type="button"
-          onClick={() => refreshAllData(false)}
-          disabled={loading}
-          className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-emerald-100 font-bold inline-flex items-center gap-1 disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-          <span>{loading ? L.syncing : L.syncBtn}</span>
-        </button>
-      </div>
-
-      <div className="flex flex-wrap gap-1.5">
-        <button
-          onClick={() => setActiveMenu('company-documents')}
-          className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'company-documents' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
-        >
-          <span>{t.companyDocuments || 'Company Docs'} ({documents.filter(d => d.status === 'Pending' && d.track !== 'STAFF').length})</span>
-          <ArrowRight className="w-3 h-3" />
-        </button>
-        <button
-          onClick={() => setActiveMenu('staff-documents')}
-          className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'staff-documents' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
-        >
-          <span>{t.staffDocuments || 'Staff Docs'} ({documents.filter(d => d.status === 'Pending' && d.track === 'STAFF').length})</span>
-          <ArrowRight className="w-3 h-3" />
-        </button>
-        <button
-          onClick={() => setActiveMenu('settlements')}
-          className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'settlements' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
-        >
-          <span>{L.pendingClaimsNav} ({submittedSets.length})</span>
-          <ArrowRight className="w-3 h-3" />
-        </button>
-        <button
-          onClick={() => { setActiveMenu('payments'); setActivePayExpId(null); }}
-          className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 ${activeMenu === 'payments' ? 'bg-emerald-400 text-slate-950' : 'bg-white/10 hover:bg-white/20'}`}
-        >
-          <span>{L.waitingPayNav} ({waitingPays.length})</span>
-          <ArrowRight className="w-3 h-3" />
-        </button>
-      </div>
-    </div>
-  );
-
   // 1. DOCUMENTS (Separated into Company Documents & Staff Documents)
   if (['documents', 'company-documents', 'staff-documents', 'all-staff-expenses'].includes(activeMenu)) {
     const isStaffDocMenu = activeMenu === 'staff-documents' || activeMenu === 'all-staff-expenses';
@@ -1122,7 +1065,6 @@ export default function AdminModule() {
 
     return (
       <div className="space-y-4">
-        <AdminFlowBanner />
 
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -1780,7 +1722,6 @@ export default function AdminModule() {
   if (activeMenu === 'settlements') {
     return (
       <div className="space-y-4">
-        <AdminFlowBanner />
         <DataTable
           data={settlements}
           columns={[
@@ -1846,7 +1787,6 @@ export default function AdminModule() {
 
     return (
       <div className="space-y-4">
-        <AdminFlowBanner />
 
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
@@ -3095,7 +3035,6 @@ export default function AdminModule() {
 
     return (
       <div className="space-y-4">
-        <AdminFlowBanner />
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setPayTab('WAITING')} className={`px-4 py-2 rounded-lg text-xs font-bold ${payTab === 'WAITING' ? 'bg-slate-900 text-white' : 'bg-white border'}`}>{t.payTabWaiting} ({waitingPays.length})</button>
           <button onClick={() => setPayTab('SLIPS')} className={`px-4 py-2 rounded-lg text-xs font-bold ${payTab === 'SLIPS' ? 'bg-slate-900 text-white' : 'bg-white border'}`}>{L.unmatchedSlipsTab} ({driveSlipDocs.length})</button>
@@ -3671,7 +3610,6 @@ export default function AdminModule() {
   if (activeMenu === 'summary') {
     return (
       <div className="space-y-4">
-        <AdminFlowBanner />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           <KpiCard badge={t.summaryTotal} amount={enrichedExpenses.reduce((s, e) => s + Number(e.grossAmount || 0), 0)} />
           <KpiCard badge={t.summaryPaid} badgeColor="bg-emerald-100 text-emerald-800" amountColor="text-emerald-700" amount={enrichedExpenses.filter(e => e.status === 'Paid').reduce((s, e) => s + Number(e.netPayable || 0), 0)} />
