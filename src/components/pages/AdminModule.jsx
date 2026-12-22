@@ -1172,7 +1172,7 @@ export default function AdminModule() {
                       </div>
                     )}
                     {Array.isArray(d.items) && d.items.length > 0 && (
-                      <div className="text-[10px] font-bold text-teal-700">{d.items.length} items</div>
+                      <div className="text-[10px] font-bold text-teal-700">{d.items.length} {d.items.length === 1 ? 'item' : 'items'}</div>
                     )}
                   </div>
                 );

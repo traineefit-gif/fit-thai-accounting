@@ -7,7 +7,7 @@ import React from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 
 export function StatusBadge({ status }) {
-  const { t } = useAccounting();
+  const { t, lang } = useAccounting();
   const styles = {
     'Confirmed': 'bg-blue-100 text-blue-800',
     'Pending': 'bg-amber-100 text-amber-800',
@@ -19,9 +19,10 @@ export function StatusBadge({ status }) {
     'Paid': 'bg-emerald-100 text-emerald-800',
     'Returned': 'bg-rose-100 text-rose-800'
   };
+  const pendingFallback = lang === 'EN' ? 'Pending' : lang === 'JP' ? '保留中' : 'รอดำเนินการ';
   const labels = {
     'Confirmed': t.confirmed,
-    'Pending': t.pendingDirect || 'รอดำเนินการ',
+    'Pending': t.pendingDirect || pendingFallback,
     'Pending Review': t.pendingReview,
     'Submitted': t.submitted,
     'Approved': t.approved,
@@ -49,7 +50,11 @@ export function KpiCard({ badge, badgeColor = 'bg-blue-100 text-blue-800', amoun
   );
 }
 
-export function DataTable({ columns, data, onRowClick, emptyText = 'ไม่มีข้อมูลรายการ' }) {
+export function DataTable({ columns, data, onRowClick, emptyText }) {
+  const { lang } = useAccounting();
+  const defaultEmpty = lang === 'EN' ? 'No records found' : lang === 'JP' ? 'データがありません' : 'ไม่มีข้อมูลรายการ';
+  const displayEmpty = emptyText || defaultEmpty;
+
   return (
     <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
       <table className="w-full text-sm text-left">
@@ -65,7 +70,7 @@ export function DataTable({ columns, data, onRowClick, emptyText = 'ไม่ม
         <tbody className="divide-y divide-slate-100">
           {data.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="py-10 text-center text-xs text-slate-400">{emptyText}</td>
+              <td colSpan={columns.length} className="py-10 text-center text-xs text-slate-400">{displayEmpty}</td>
             </tr>
           ) : (
             data.map((row, rIdx) => (
@@ -89,12 +94,15 @@ export function DataTable({ columns, data, onRowClick, emptyText = 'ไม่ม
 }
 
 export function Modal({ title, onClose, children, maxWidth = 'max-w-lg' }) {
+  const { lang } = useAccounting();
+  const closeLabel = lang === 'EN' ? 'Close' : lang === 'JP' ? '閉じる' : 'ปิด';
+
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
       <div className={`bg-white rounded-2xl ${maxWidth} w-full p-6 space-y-4 shadow-2xl`}>
         <div className="flex items-center justify-between border-b pb-3">
           <h3 className="font-bold text-lg text-slate-900">{title}</h3>
-          <button onClick={onClose} className="px-2.5 py-1 rounded-lg border text-xs hover:bg-slate-50">ปิด</button>
+          <button onClick={onClose} className="px-2.5 py-1 rounded-lg border text-xs hover:bg-slate-50">{closeLabel}</button>
         </div>
         {children}
       </div>
