@@ -2868,8 +2868,11 @@ export default function AdminModule() {
                   </label>
                 </div>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
+              <div
+                className="w-full max-w-full overflow-x-auto touch-pan-x"
+                style={{ WebkitOverflowScrolling: 'touch' }}
+              >
+                <table className="w-full min-w-[780px] text-xs text-left">
                   <thead className="bg-[#DCE6D8] text-slate-800 uppercase text-[10.5px] font-extrabold border-b border-slate-300">
                     <tr>
                       <th className="py-2.5 px-3 text-center w-9">
@@ -3661,8 +3664,11 @@ export default function AdminModule() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+          <div
+            className="w-full max-w-full overflow-x-auto touch-pan-x"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
+            <table className="w-full min-w-[780px] text-xs text-left">
               <thead className="bg-[#DCE6D8] text-slate-800 uppercase text-[10.5px] font-extrabold border-b border-slate-300">
                 <tr>
                   <th className="py-2.5 px-3 w-14">#</th>

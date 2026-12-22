@@ -229,7 +229,7 @@ export default function Layout({ children }) {
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-6 overflow-y-auto overflow-x-hidden">
+        <main className="flex-1 p-3 sm:p-6 overflow-y-auto overflow-x-auto">
           {children}
         </main>
       </div>
