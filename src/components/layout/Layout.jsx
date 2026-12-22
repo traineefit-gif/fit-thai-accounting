@@ -1,12 +1,13 @@
 // ============================================================================
-// MAIN APPLICATION LAYOUT (Locked Full-Height Sidebar, Admin & Staff Menus)
+// MAIN APPLICATION LAYOUT (Responsive Mobile Drawer + Full-Height Sidebar)
 // ตำแหน่งไฟล์ในโปรเจกต์: src/components/layout/Layout.jsx
 // ============================================================================
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Receipt, FileText, Users, Building2, Layers, CreditCard, Wallet,
-  BarChart3, Settings, RefreshCw, UserCheck, ShieldCheck, FolderOpen
+  BarChart3, Settings, RefreshCw, UserCheck, ShieldCheck, FolderOpen,
+  Menu, X
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 
@@ -15,6 +16,8 @@ export default function Layout({ children }) {
     role, previewRole, changePreviewRole, lang, setLang, activeMenu, setActiveMenu, userProfile,
     t, toast, refreshAllData, loading, settlements, expenses, documents
   } = useAccounting();
+
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const realIsAdmin = ['Owner', 'Admin', 'Accounting', 'Manager'].includes(userProfile?.authority);
   const userDeptNorm = String(userProfile?.department || '').toLowerCase();
@@ -64,8 +67,11 @@ export default function Layout({ children }) {
     return (
       <button
         key={`${sectionPrefix}${item.id}`}
-        onClick={() => setActiveMenu(item.id)}
-        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[13px] font-medium transition-all ${
+        onClick={() => {
+          setActiveMenu(item.id);
+          setMobileMenuOpen(false);
+        }}
+        className={`w-full flex items-center justify-between px-3 py-2.5 lg:py-2 rounded-xl text-[13px] font-medium transition-all ${
           isActive
             ? 'bg-[#10B981] text-slate-950 font-bold shadow-sm'
             : 'text-emerald-100/80 hover:bg-white/10 hover:text-white'
@@ -86,15 +92,39 @@ export default function Layout({ children }) {
 
   return (
     <div className="h-screen overflow-hidden flex bg-[#F4F6F5] text-slate-800 font-sans">
-      <aside className="w-64 h-screen bg-[#07261C] text-white flex flex-col justify-between shrink-0 select-none">
-        <div className="p-4 pb-2 flex items-center gap-3 shrink-0">
-          <div className="w-9 h-9 rounded-xl bg-[#10B981] flex items-center justify-center font-extrabold text-slate-950 text-base shadow">
-            FT
+      {/* ฉากหลังมืดเมื่อเปิดเมนูบนมือถือ */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-[1px]"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* Sidebar: สไลด์ออกบนมือถือ, แสดงค้างบนคอมพิวเตอร์ */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-64 h-screen bg-[#07261C] text-white flex flex-col justify-between shrink-0 select-none transform transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 ${
+          mobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+        }`}
+      >
+        <div className="p-4 pb-2 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#10B981] flex items-center justify-center font-extrabold text-slate-950 text-base shadow">
+              FT
+            </div>
+            <div>
+              <div className="font-extrabold tracking-wide text-sm leading-tight">FIT THAI</div>
+              <div className="text-[11px] text-emerald-400 font-medium">Expense Management</div>
+            </div>
           </div>
-          <div>
-            <div className="font-extrabold tracking-wide text-sm leading-tight">FIT THAI</div>
-            <div className="text-[11px] text-emerald-400 font-medium">Expense Management</div>
-          </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="lg:hidden p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+            aria-label="Close menu"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
         <div className="flex-1 px-3 py-2 space-y-4 overflow-y-auto">
@@ -142,7 +172,10 @@ export default function Layout({ children }) {
           {realIsAdmin && (
             <select
               value={previewRole}
-              onChange={(e) => changePreviewRole(e.target.value)}
+              onChange={(e) => {
+                changePreviewRole(e.target.value);
+                setMobileMenuOpen(false);
+              }}
               className="px-2 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 text-[11px] font-bold outline-none cursor-pointer max-w-[115px] shrink-0"
               title="จำลองมุมมองผู้ใช้งานตามแผนก"
             >
@@ -155,16 +188,28 @@ export default function Layout({ children }) {
         </div>
       </aside>
 
+      {/* Main Content Area: กว้างเต็ม 100% บนมือถือ */}
       <div className="flex-1 h-screen flex flex-col min-w-0">
-        <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between shrink-0">
-          <h1 className="text-xl font-bold text-slate-900">{currentTitle}</h1>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <header className="h-14 sm:h-16 bg-white border-b border-slate-200 px-3 sm:px-6 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-2 -ml-1 rounded-lg hover:bg-slate-100 text-slate-700 shrink-0"
+              aria-label="Open menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <h1 className="text-base sm:text-xl font-bold text-slate-900 truncate">{currentTitle}</h1>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            <div className="flex items-center bg-slate-100 p-0.5 sm:p-1 rounded-xl border border-slate-200">
               {['EN', 'TH', 'JP'].map(code => (
                 <button
                   key={code}
                   onClick={() => setLang(code)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                  className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all ${
                     lang === code ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -175,21 +220,22 @@ export default function Layout({ children }) {
             <button
               onClick={() => refreshAllData && refreshAllData(false)}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 p-2 sm:px-3.5 sm:py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 disabled:opacity-50"
+              aria-label={t.refresh || 'อัปเดต'}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>{t.refresh || 'อัปเดต'}</span>
+              <span className="hidden sm:inline">{t.refresh || 'อัปเดต'}</span>
             </button>
           </div>
         </header>
 
-        <main className="flex-1 p-6 overflow-y-auto">
+        <main className="flex-1 p-3 sm:p-6 overflow-y-auto overflow-x-hidden">
           {children}
         </main>
       </div>
 
       {toast && (
-        <div className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-xs font-bold text-white transition-all ${
+        <div className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-50 px-4 py-3 rounded-xl shadow-lg text-xs font-bold text-white text-center sm:text-left transition-all ${
           toast.type === 'error' ? 'bg-rose-600' : toast.type === 'warning' ? 'bg-amber-600' : 'bg-[#0F4C3A]'
         }`}>
           {toast.msg}
