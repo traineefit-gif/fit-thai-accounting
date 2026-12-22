@@ -2678,20 +2678,20 @@ export default function AdminModule() {
 
         {companyTab === 'EXPENSES' ? (
           <>
-            {/* 1. แถบสรุปสถานะแนวนอน (Compact Status Bar แถวเดียวกัน) */}
-            <div className="bg-white border border-slate-200 rounded-xl p-1.5 flex flex-wrap lg:flex-nowrap items-center gap-1.5 shadow-sm">
+            {/* 1. แถบสรุปสถานะ (มือถือ: 2x2 ซ้อนแนวตั้งไม่ล้น, คอม: 1 แถวยาวเหมือนเดิม) */}
+            <div className="bg-white border border-slate-200 rounded-xl p-1.5 grid grid-cols-2 lg:flex lg:flex-nowrap items-stretch gap-1.5 shadow-sm">
               <button
                 type="button"
                 onClick={() => setBucketFilter('ALL')}
-                className={`flex-1 min-w-[160px] px-3 py-2 rounded-lg flex items-center justify-between gap-2 transition text-left ${
+                className={`lg:flex-1 px-2.5 lg:px-3 py-2 rounded-lg flex flex-col lg:flex-row items-start lg:items-center justify-between gap-1 lg:gap-2 transition text-left min-w-0 ${
                   bucketFilter === 'ALL'
                     ? 'bg-[#0D3A29] text-white shadow-sm'
                     : 'hover:bg-slate-50 text-slate-700'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold whitespace-nowrap">{L.ceCardAll}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+                  <span className="text-[11px] lg:text-xs font-bold truncate">{L.ceCardAll}</span>
+                  <span className={`px-1.5 lg:px-2 py-0.5 rounded-full text-[10px] lg:text-[11px] font-black shrink-0 ${
                     bucketFilter === 'ALL' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-800'
                   }`}>
                     {baseForKpi.length}
@@ -2707,15 +2707,15 @@ export default function AdminModule() {
               <button
                 type="button"
                 onClick={() => setBucketFilter(bucketFilter === 'INCOMPLETE' ? 'ALL' : 'INCOMPLETE')}
-                className={`flex-1 min-w-[175px] px-3 py-2 rounded-lg flex items-center justify-between gap-2 transition text-left ${
+                className={`lg:flex-1 px-2.5 lg:px-3 py-2 rounded-lg flex flex-col lg:flex-row items-start lg:items-center justify-between gap-1 lg:gap-2 transition text-left min-w-0 ${
                   bucketFilter === 'INCOMPLETE'
                     ? 'bg-amber-500 text-slate-950 shadow-sm'
                     : 'bg-amber-50/50 hover:bg-amber-50 text-amber-900 border border-amber-200/70'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold whitespace-nowrap">{L.ceCardInc}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+                  <span className="text-[11px] lg:text-xs font-bold truncate">{L.ceCardInc}</span>
+                  <span className={`px-1.5 lg:px-2 py-0.5 rounded-full text-[10px] lg:text-[11px] font-black shrink-0 ${
                     bucketFilter === 'INCOMPLETE' ? 'bg-black/15 text-slate-950' : 'bg-amber-100 text-amber-800'
                   }`}>
                     {incompleteList.length}
@@ -2729,15 +2729,15 @@ export default function AdminModule() {
               <button
                 type="button"
                 onClick={() => setBucketFilter(bucketFilter === 'CONFIRMED' ? 'ALL' : 'CONFIRMED')}
-                className={`flex-1 min-w-[165px] px-3 py-2 rounded-lg flex items-center justify-between gap-2 transition text-left ${
+                className={`lg:flex-1 px-2.5 lg:px-3 py-2 rounded-lg flex flex-col lg:flex-row items-start lg:items-center justify-between gap-1 lg:gap-2 transition text-left min-w-0 ${
                   bucketFilter === 'CONFIRMED'
                     ? 'bg-emerald-700 text-white shadow-sm'
                     : 'bg-emerald-50/50 hover:bg-emerald-50 text-emerald-900 border border-emerald-200/70'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold whitespace-nowrap">{L.ceCardReady}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+                  <span className="text-[11px] lg:text-xs font-bold truncate">{L.ceCardReady}</span>
+                  <span className={`px-1.5 lg:px-2 py-0.5 rounded-full text-[10px] lg:text-[11px] font-black shrink-0 ${
                     bucketFilter === 'CONFIRMED' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
                   }`}>
                     {readyList.length}
@@ -2753,15 +2753,15 @@ export default function AdminModule() {
               <button
                 type="button"
                 onClick={() => setBucketFilter(bucketFilter === 'SENT_PAID' ? 'ALL' : 'SENT_PAID')}
-                className={`flex-1 min-w-[165px] px-3 py-2 rounded-lg flex items-center justify-between gap-2 transition text-left ${
+                className={`lg:flex-1 px-2.5 lg:px-3 py-2 rounded-lg flex flex-col lg:flex-row items-start lg:items-center justify-between gap-1 lg:gap-2 transition text-left min-w-0 ${
                   bucketFilter === 'SENT_PAID'
                     ? 'bg-purple-700 text-white shadow-sm'
                     : 'bg-purple-50/50 hover:bg-purple-50 text-purple-900 border border-purple-200/70'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold whitespace-nowrap">{L.ceCardPaid}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
+                <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+                  <span className="text-[11px] lg:text-xs font-bold truncate">{L.ceCardPaid}</span>
+                  <span className={`px-1.5 lg:px-2 py-0.5 rounded-full text-[10px] lg:text-[11px] font-black shrink-0 ${
                     bucketFilter === 'SENT_PAID' ? 'bg-white/20 text-white' : 'bg-purple-100 text-purple-800'
                   }`}>
                     {sentPaidList.length}
