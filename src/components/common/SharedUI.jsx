@@ -78,7 +78,7 @@ export function DataTable({ columns, data = [], onRowClick, emptyText, pageSize 
   return (
     <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
       <div
-        className="w-full max-w-full overflow-x-auto touch-pan-x"
+        className="w-full max-w-full overflow-x-auto"
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
         <table className="w-full min-w-[780px] text-sm text-left">

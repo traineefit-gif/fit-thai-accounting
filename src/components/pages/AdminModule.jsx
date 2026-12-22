@@ -2869,7 +2869,7 @@ export default function AdminModule() {
                 </div>
               </div>
               <div
-                className="w-full max-w-full overflow-x-auto touch-pan-x"
+                className="w-full max-w-full overflow-x-auto"
                 style={{ WebkitOverflowScrolling: 'touch' }}
               >
                 <table className="w-full min-w-[780px] text-xs text-left">
@@ -3665,7 +3665,7 @@ export default function AdminModule() {
           </div>
 
           <div
-            className="w-full max-w-full overflow-x-auto touch-pan-x"
+            className="w-full max-w-full overflow-x-auto"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             <table className="w-full min-w-[780px] text-xs text-left">

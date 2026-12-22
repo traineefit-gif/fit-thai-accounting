@@ -91,7 +91,7 @@ export default function Layout({ children }) {
   };
 
   return (
-    <div className="h-screen overflow-hidden flex bg-[#F4F6F5] text-slate-800 font-sans">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex bg-[#F4F6F5] text-slate-800 font-sans">
       {/* ฉากหลังมืดเมื่อเปิดเมนูบนมือถือ */}
       {mobileMenuOpen && (
         <div
@@ -189,8 +189,8 @@ export default function Layout({ children }) {
       </aside>
 
       {/* Main Content Area: กว้างเต็ม 100% บนมือถือ */}
-      <div className="flex-1 h-screen flex flex-col min-w-0">
-        <header className="h-14 sm:h-16 bg-white border-b border-slate-200 px-3 sm:px-6 flex items-center justify-between gap-2 shrink-0">
+      <div className="flex-1 min-h-screen lg:h-screen flex flex-col min-w-0">
+        <header className="sticky top-0 z-30 h-14 sm:h-16 bg-white border-b border-slate-200 px-3 sm:px-6 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -229,7 +229,7 @@ export default function Layout({ children }) {
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-6 overflow-y-auto overflow-x-auto">
+        <main className="flex-1 p-3 sm:p-6 lg:overflow-y-auto overflow-x-hidden">
           {children}
         </main>
       </div>
