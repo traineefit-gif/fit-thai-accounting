@@ -802,7 +802,7 @@ export default function AdminModule() {
 
   const handleConfirmDocument = async () => {
     if (!inspectingDoc || !docEditForm) return;
-    if (!docEditForm.DocDate) {
+    if (!docEditForm?.DocDate) {
       notify(L.docDateLabel, 'warning');
       return;
     }
@@ -810,14 +810,14 @@ export default function AdminModule() {
     setConfirmingDoc(true);
     try {
       const cleanedItems = (docItemsList || []).filter(it => String(it.itemName || '').trim() !== '');
-      const autoSummary = cleanedItems.length > 0 && !String(docEditForm.ItemSummary || '').trim()
+      const autoSummary = cleanedItems.length > 0 && !String(docEditForm?.ItemSummary || '').trim()
         ? cleanedItems.map(it => it.itemName).join(', ')
-        : docEditForm.ItemSummary;
+        : (docEditForm?.ItemSummary || '');
 
       const payloadForm = {
         ...docEditForm,
         Currency: 'THB',
-        Amount: Number(docEditForm.Amount) || 0,
+        Amount: Number(docEditForm?.Amount) || 0,
         ItemSummary: autoSummary
       };
 
@@ -1257,12 +1257,12 @@ export default function AdminModule() {
                         setReReadingAi(true);
                         const res = await reExtractSlip(inspectingDoc);
                         if (res?.ok) {
-                          const newCurr = String(res.currency || docEditForm.OriginalCurrency || 'THB').toUpperCase().trim();
-                          const rawAmt = res.amount > 0 ? Number(res.amount) : Number(docEditForm.OriginalAmount || 0);
-                          const rate = newCurr === 'THB' ? 1 : (Number(docEditForm.ExchangeRateUsed) > 1 ? Number(docEditForm.ExchangeRateUsed) : (newCurr === 'USD' ? 34.5 : 1));
+                          const newCurr = String(res.currency || docEditForm?.OriginalCurrency || 'THB').toUpperCase().trim();
+                          const rawAmt = res.amount > 0 ? Number(res.amount) : Number(docEditForm?.OriginalAmount || 0);
+                          const rate = newCurr === 'THB' ? 1 : (Number(docEditForm?.ExchangeRateUsed) > 1 ? Number(docEditForm?.ExchangeRateUsed) : (newCurr === 'USD' ? 34.5 : 1));
                           const thbAmt = newCurr === 'THB' ? rawAmt : Math.round(rawAmt * rate * 100) / 100;
 
-                          setDocEditForm(prev => ({
+                          setDocEditForm(prev => (prev ? {
                             ...prev,
                             DocType: res.docType || prev.DocType,
                             DocDate: res.paymentDate || prev.DocDate,
@@ -1276,7 +1276,7 @@ export default function AdminModule() {
                             VAT: res.vat !== undefined ? res.vat : prev.VAT,
                             WHT: res.wht !== undefined ? res.wht : prev.WHT,
                             ItemSummary: res.memo || prev.ItemSummary
-                          }));
+                          } : prev));
                           if (Array.isArray(res.items) && res.items.length > 0) {
                             setDocItemsList(res.items.map((it, idx) => ({
                               ...it,
@@ -1305,8 +1305,8 @@ export default function AdminModule() {
                   <div>
                     <label className="font-bold text-slate-600">{L.docTypeLabel}</label>
                     <select
-                      value={docEditForm.DocType}
-                      onChange={e => setDocEditForm({ ...docEditForm, DocType: e.target.value })}
+                      value={docEditForm?.DocType || 'RECEIPT'}
+                      onChange={e => setDocEditForm(prev => (prev ? { ...prev, DocType: e.target.value } : prev))}
                       className="w-full mt-1 px-3 py-2 border rounded-lg bg-white font-semibold"
                     >
                       <option value="RECEIPT">RECEIPT</option>
@@ -1321,8 +1321,8 @@ export default function AdminModule() {
                   <div>
                     <label className="font-bold text-slate-600">{L.docDateLabel}</label>
                     <DateInputYMD
-                      value={docEditForm.DocDate}
-                      onChange={val => setDocEditForm({ ...docEditForm, DocDate: val })}
+                      value={docEditForm?.DocDate || ''}
+                      onChange={val => setDocEditForm(prev => (prev ? { ...prev, DocDate: val } : prev))}
                       className="mt-1 px-3 py-2 border rounded-lg font-semibold"
                     />
                   </div>
@@ -1333,8 +1333,8 @@ export default function AdminModule() {
                   <input
                     type="text"
                     list="doc-sup-list"
-                    value={docEditForm.PartnerName}
-                    onChange={e => setDocEditForm({ ...docEditForm, PartnerName: e.target.value })}
+                    value={docEditForm?.PartnerName || ''}
+                    onChange={e => setDocEditForm(prev => (prev ? { ...prev, PartnerName: e.target.value } : prev))}
                     className="w-full mt-1 px-3 py-2 border rounded-lg bg-white font-semibold"
                   />
                   <datalist id="doc-sup-list">
@@ -1347,27 +1347,30 @@ export default function AdminModule() {
                     <label className="font-bold text-slate-600">{L.refNoLabel}</label>
                     <input
                       type="text"
-                      value={docEditForm.RefNo}
-                      onChange={e => setDocEditForm({ ...docEditForm, RefNo: e.target.value })}
+                      value={docEditForm?.RefNo || ''}
+                      onChange={e => setDocEditForm(prev => (prev ? { ...prev, RefNo: e.target.value } : prev))}
                       className="w-full mt-1 px-3 py-2 border rounded-lg bg-white"
                     />
                   </div>
                   <div>
                     <label className="font-bold text-slate-600">สกุลเงินตามบิล (Currency)</label>
                     <select
-                      value={docEditForm.OriginalCurrency || 'THB'}
+                      value={docEditForm?.OriginalCurrency || 'THB'}
                       onChange={e => {
                         const newCurr = e.target.value;
                         const defaultRate = newCurr === 'THB' ? 1 : newCurr === 'USD' ? 34.5 : newCurr === 'JPY' ? 0.23 : newCurr === 'EUR' ? 37.0 : 1;
-                        const origAmt = Number(docEditForm.OriginalAmount || docEditForm.Amount || 0);
-                        const thbAmt = newCurr === 'THB' ? origAmt : Math.round(origAmt * defaultRate * 100) / 100;
-                        setDocEditForm({
-                          ...docEditForm,
-                          OriginalCurrency: newCurr,
-                          OriginalAmount: origAmt,
-                          ExchangeRateUsed: defaultRate,
-                          Currency: 'THB',
-                          Amount: thbAmt
+                        setDocEditForm(prev => {
+                          if (!prev) return prev;
+                          const origAmt = Number(prev.OriginalAmount || prev.Amount || 0);
+                          const thbAmt = newCurr === 'THB' ? origAmt : Math.round(origAmt * defaultRate * 100) / 100;
+                          return {
+                            ...prev,
+                            OriginalCurrency: newCurr,
+                            OriginalAmount: origAmt,
+                            ExchangeRateUsed: defaultRate,
+                            Currency: 'THB',
+                            Amount: thbAmt
+                          };
                         });
                       }}
                       className="w-full mt-1 px-3 py-2 border rounded-lg bg-white font-bold text-slate-800"
@@ -1379,32 +1382,35 @@ export default function AdminModule() {
                       <option value="SGD">SGD (S$ สิงคโปร์)</option>
                       <option value="CNY">CNY (¥ หยวนจีน)</option>
                       <option value="GBP">GBP (£ ปอนด์)</option>
-                      {docEditForm.OriginalCurrency && !['THB', 'USD', 'JPY', 'EUR', 'SGD', 'CNY', 'GBP'].includes(docEditForm.OriginalCurrency) && (
+                      {docEditForm?.OriginalCurrency && !['THB', 'USD', 'JPY', 'EUR', 'SGD', 'CNY', 'GBP'].includes(docEditForm.OriginalCurrency) && (
                         <option value={docEditForm.OriginalCurrency}>{docEditForm.OriginalCurrency}</option>
                       )}
                     </select>
                   </div>
                 </div>
 
-                {docEditForm.OriginalCurrency && docEditForm.OriginalCurrency !== 'THB' ? (
+                {docEditForm?.OriginalCurrency && docEditForm.OriginalCurrency !== 'THB' ? (
                   <div className="p-3 rounded-xl bg-sky-50/90 border border-sky-200 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-extrabold text-sky-900">{L.fxBoxTitle}</span>
                       <span className="px-2 py-0.5 rounded bg-sky-200/80 text-sky-950 font-mono font-bold text-[10px]">
-                        {docEditForm.OriginalCurrency} {Number(docEditForm.OriginalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ➔ ฿ {Number(docEditForm.Amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        {docEditForm?.OriginalCurrency} {Number(docEditForm?.OriginalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ➔ ฿ {Number(docEditForm?.Amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="text-[11px] font-bold text-sky-800">{L.fxOrigLabel} ({docEditForm.OriginalCurrency})</label>
+                        <label className="text-[11px] font-bold text-sky-800">{L.fxOrigLabel} ({docEditForm?.OriginalCurrency})</label>
                         <input
                           type="number"
                           step="0.01"
-                          value={docEditForm.OriginalAmount}
+                          value={docEditForm?.OriginalAmount ?? 0}
                           onChange={e => {
                             const orig = Number(e.target.value);
-                            const thb = Math.round(orig * (Number(docEditForm.ExchangeRateUsed) || 1) * 100) / 100;
-                            setDocEditForm({ ...docEditForm, OriginalAmount: orig, Amount: thb });
+                            setDocEditForm(prev => {
+                              if (!prev) return prev;
+                              const thb = Math.round(orig * (Number(prev.ExchangeRateUsed) || 1) * 100) / 100;
+                              return { ...prev, OriginalAmount: orig, Amount: thb };
+                            });
                           }}
                           className="w-full mt-1 px-2.5 py-1.5 border border-sky-300 rounded-lg bg-white font-bold text-slate-800"
                         />
@@ -1414,11 +1420,14 @@ export default function AdminModule() {
                         <input
                           type="number"
                           step="0.0001"
-                          value={docEditForm.ExchangeRateUsed}
+                          value={docEditForm?.ExchangeRateUsed ?? 1}
                           onChange={e => {
                             const rate = Number(e.target.value);
-                            const thb = Math.round((Number(docEditForm.OriginalAmount) || 0) * rate * 100) / 100;
-                            setDocEditForm({ ...docEditForm, ExchangeRateUsed: rate, Amount: thb });
+                            setDocEditForm(prev => {
+                              if (!prev) return prev;
+                              const thb = Math.round((Number(prev.OriginalAmount) || 0) * rate * 100) / 100;
+                              return { ...prev, ExchangeRateUsed: rate, Amount: thb };
+                            });
                           }}
                           className="w-full mt-1 px-2.5 py-1.5 border border-sky-300 rounded-lg bg-white font-bold text-sky-900"
                         />
@@ -1428,8 +1437,8 @@ export default function AdminModule() {
                         <input
                           type="number"
                           step="0.01"
-                          value={docEditForm.Amount}
-                          onChange={e => setDocEditForm({ ...docEditForm, Amount: Number(e.target.value) })}
+                          value={docEditForm?.Amount ?? 0}
+                          onChange={e => setDocEditForm(prev => (prev ? { ...prev, Amount: Number(e.target.value) } : prev))}
                           className="w-full mt-1 px-2.5 py-1.5 border-2 border-emerald-500 rounded-lg bg-white font-black text-emerald-800"
                         />
                       </div>
@@ -1441,14 +1450,14 @@ export default function AdminModule() {
                     <div className="flex items-center justify-between">
                       <label className="font-bold text-slate-600">{L.totalAmountLabel} (THB)</label>
                       <span className="text-[11px] font-extrabold text-emerald-700">
-                        ฿ {Number(docEditForm.Amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        ฿ {Number(docEditForm?.Amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </div>
                     <input
                       type="number"
                       step="0.01"
-                      value={docEditForm.Amount}
-                      onChange={e => setDocEditForm({ ...docEditForm, Amount: Number(e.target.value), OriginalAmount: Number(e.target.value) })}
+                      value={docEditForm?.Amount ?? 0}
+                      onChange={e => setDocEditForm(prev => (prev ? { ...prev, Amount: Number(e.target.value), OriginalAmount: Number(e.target.value) } : prev))}
                       className="w-full mt-1 px-3 py-2 border rounded-lg bg-white font-extrabold text-emerald-800"
                     />
                   </div>
@@ -1460,8 +1469,8 @@ export default function AdminModule() {
                     <input
                       type="number"
                       step="0.01"
-                      value={docEditForm.VAT}
-                      onChange={e => setDocEditForm({ ...docEditForm, VAT: Number(e.target.value) })}
+                      value={docEditForm?.VAT ?? 0}
+                      onChange={e => setDocEditForm(prev => (prev ? { ...prev, VAT: Number(e.target.value) } : prev))}
                       className="w-full mt-1 px-3 py-2 border rounded-lg bg-white"
                     />
                   </div>
@@ -1470,8 +1479,8 @@ export default function AdminModule() {
                     <input
                       type="number"
                       step="0.01"
-                      value={docEditForm.WHT}
-                      onChange={e => setDocEditForm({ ...docEditForm, WHT: Number(e.target.value) })}
+                      value={docEditForm?.WHT ?? 0}
+                      onChange={e => setDocEditForm(prev => (prev ? { ...prev, WHT: Number(e.target.value) } : prev))}
                       className="w-full mt-1 px-3 py-2 border rounded-lg bg-white"
                     />
                   </div>
@@ -1500,11 +1509,11 @@ export default function AdminModule() {
                           type="button"
                           onClick={() => {
                             const sumItems = Math.round(docItemsList.reduce((s, x) => s + (Number(x.documentAmount) || 0), 0) * 100) / 100;
-                            setDocEditForm(prev => ({
+                            setDocEditForm(prev => (prev ? {
                               ...prev,
                               Amount: sumItems,
                               ItemSummary: docItemsList.map(x => x.itemName).filter(Boolean).join(', ')
-                            }));
+                            } : prev));
                           }}
                           className="px-2 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-[10.5px]"
                         >
@@ -1662,8 +1671,8 @@ export default function AdminModule() {
                   <label className="font-bold text-slate-600">{L.summaryLabel}</label>
                   <textarea
                     rows={2}
-                    value={docEditForm.ItemSummary}
-                    onChange={e => setDocEditForm({ ...docEditForm, ItemSummary: e.target.value })}
+                    value={docEditForm?.ItemSummary || ''}
+                    onChange={e => setDocEditForm(prev => (prev ? { ...prev, ItemSummary: e.target.value } : prev))}
                     className="w-full mt-1 px-3 py-2 border rounded-lg bg-white"
                   />
                 </div>
