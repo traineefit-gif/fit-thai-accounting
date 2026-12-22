@@ -188,7 +188,7 @@ const UI_TXT = {
     ceCardAll: 'รายการทั้งหมด',
     ceCardInc: 'เอกสารไม่ครบ / รอตรวจ',
     ceCardReady: 'รอโอนชำระ (บิลบริษัท)',
-    ceCardPaid: 'จ่ายแล้ว (Paid / เงินสดย่อย)',
+    ceCardPaid: 'จ่ายแล้ว (Paid)',
     cancelBtn: 'ยกเลิก',
     createPaidBtn: 'สร้างค่าใช้จ่าย & ปิดยอด Paid',
     confirmDocBtn: 'ยืนยันเอกสาร (Confirm)',
@@ -358,7 +358,7 @@ const UI_TXT = {
     ceCardAll: 'All Expenses',
     ceCardInc: 'Incomplete / Review',
     ceCardReady: 'Ready to Pay (Bills)',
-    ceCardPaid: 'Paid (Transfer / Petty Cash)',
+    ceCardPaid: 'Paid',
     cancelBtn: 'Cancel',
     createPaidBtn: 'Create Expense & Mark Paid',
     confirmDocBtn: 'Confirm Document',
@@ -528,7 +528,7 @@ const UI_TXT = {
     ceCardAll: '経費合計',
     ceCardInc: '書類不足・要確認',
     ceCardReady: '振込待ち（会社請求書）',
-    ceCardPaid: '支払済（振込・小口現金）',
+    ceCardPaid: '支払済 (Paid)',
     cancelBtn: 'キャンセル',
     createPaidBtn: '経費作成＆支払完了 (Paid)',
     confirmDocBtn: '書類を確定する (Confirm)',
@@ -696,6 +696,7 @@ export default function AdminModule() {
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [tplSearch, setTplSearch] = useState('');
   const [editingExpId, setEditingExpId] = useState(null);
+  const [selectedExpDocIdx, setSelectedExpDocIdx] = useState(0);
 
   const [payTab, setPayTab] = useState('WAITING');
   const [activePayExpId, setActivePayExpId] = useState(null);
@@ -2156,6 +2157,42 @@ export default function AdminModule() {
         d => (editingExp.relatedDocIds || []).includes(d.id) || d.expenseId === editingExp.id
       );
 
+      const bundlePreviewList = editingExp.originType === 'STAFF_REIMBURSEMENT' && attachedDocs.length > 0
+        ? attachedDocs.map((doc, idx) => ({
+            key: doc.id || idx,
+            badgeCode: `#${idx + 1} ${doc.docType || 'REC'}`,
+            badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+            title: doc.supplier || doc.description || doc.fileName || doc.id,
+            subtitle: `${doc.id} · วันที่ ${formatDateYMD(doc.receiptDate)} · ยอด ฿${Number(doc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+            url: doc.fileUrl || '',
+            date: doc.receiptDate || '',
+            memo: doc.description || doc.supplier || '',
+            typeDetail: doc.category || doc.docType || '',
+            amount: doc.amountThb || doc.amount || ''
+          }))
+        : (editingExp.bundleBadges || []).map((b, idx) => {
+            const fullDoc = attachedDocs.find(d => d.id === b.label || d.fileUrl === b.url);
+            return {
+              key: `${b.code}-${idx}`,
+              badgeCode: b.source === 'AI' ? `🤖 ${b.code}` : b.code,
+              badgeClass: BADGE_COLORS[b.code] || 'bg-slate-100 text-slate-700 border-slate-200',
+              title: fullDoc ? `${fullDoc.supplier || fullDoc.fileName} (${fullDoc.id})` : b.label,
+              subtitle: fullDoc
+                ? `วันที่ ${formatDateYMD(fullDoc.receiptDate)} · ยอด ฿${Number(fullDoc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+                : '',
+              url: b.url || fullDoc?.fileUrl || '',
+              date: fullDoc?.receiptDate || editingExp.docDate || '',
+              memo: fullDoc?.description || fullDoc?.supplier || editingExp.title || '',
+              typeDetail: fullDoc?.category || fullDoc?.docType || b.code || '',
+              amount: fullDoc?.amountThb || fullDoc?.amount || editingExp.grossAmount || ''
+            };
+          });
+
+      const safeExpDocIdx = Math.min(Math.max(selectedExpDocIdx, 0), Math.max(bundlePreviewList.length - 1, 0));
+      const activeExpPreviewDoc = bundlePreviewList[safeExpDocIdx] || null;
+      const expDocUrl = activeExpPreviewDoc?.url || '';
+      const expDocEmbedUrl = expDocUrl.includes('/file/d/') ? expDocUrl.replace(/\/view.*$/, '/preview') : expDocUrl;
+
       const candidateDocs = unmatchedCompanyDocs
         .map(doc => {
           const firstWord = String(doc.supplier || '').split(' ')[0].toLowerCase();
@@ -2268,86 +2305,131 @@ export default function AdminModule() {
               <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
                 <div className="flex items-center justify-between border-b pb-2.5">
                   <span className="font-extrabold text-sm text-slate-900">
-                    📎 ชุดเอกสารที่จับคู่แล้ว ({editingExp.bundleCount} {L.unitSheets})
+                    📎 ชุดเอกสารที่จับคู่แล้ว ({bundlePreviewList.length} {L.unitSheets})
                   </span>
-                  {editingExp.bundleCount > 0 && (
+                  {bundlePreviewList.length > 0 && (
                     <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
                       {L.aiMatchedNote}
                     </span>
                   )}
                 </div>
 
-                {editingExp.bundleBadges.length === 0 && attachedDocs.length === 0 ? (
+                {bundlePreviewList.length === 0 ? (
                   <div className="p-6 rounded-xl bg-amber-50/70 border border-amber-200 text-center text-xs text-amber-900 space-y-1">
                     <div className="font-bold">{L.noBundleNote}</div>
                     <div>เลือกเอกสารจากรายการด้านล่างเพื่อจับคู่เข้าชุดนี้ได้เลย</div>
                   </div>
-                ) : editingExp.originType === 'STAFF_REIMBURSEMENT' && attachedDocs.length > 0 ? (
-                  <div className="space-y-2 text-xs max-h-96 overflow-y-auto pr-1">
-                    {attachedDocs.map((doc, idx) => (
-                      <div key={doc.id || idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
-                              #{idx + 1} {doc.docType || 'REC'}
-                            </span>
-                            <span className="font-bold text-slate-900 truncate">
-                              {doc.supplier || doc.description || doc.fileName}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-1">
-                            {doc.id} · วันที่ {formatDateYMD(doc.receiptDate)} · ยอด ฿{Number(doc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                          </div>
-                        </div>
-                        {doc.fileUrl && (
-                          <a
-                            href={doc.fileUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-emerald-800 font-bold inline-flex items-center gap-1 shrink-0"
-                          >
-                            <span>เปิดไฟล์</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        )}
-                      </div>
-                    ))}
-                  </div>
                 ) : (
-                  <div className="space-y-2 text-xs">
-                    {editingExp.bundleBadges.map((b, idx) => {
-                      const fullDoc = attachedDocs.find(d => d.id === b.label || d.fileUrl === b.url);
-                      return (
-                        <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className={`px-2 py-0.5 rounded border text-[10px] font-extrabold ${BADGE_COLORS[b.code] || 'bg-slate-100 text-slate-700'}`}>
-                                {b.source === 'AI' ? `🤖 ${b.code}` : b.code}
-                              </span>
-                              <span className="font-bold text-slate-900 truncate">
-                                {fullDoc ? `${fullDoc.supplier || fullDoc.fileName} (${fullDoc.id})` : b.label}
-                              </span>
-                            </div>
-                            {fullDoc && (
-                              <div className="text-[11px] text-slate-500 mt-1">
-                                วันที่ {formatDateYMD(fullDoc.receiptDate)} · ยอด ฿{Number(fullDoc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  <div className="space-y-3 text-xs">
+                    <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                      {bundlePreviewList.map((item, idx) => {
+                        const isActive = safeExpDocIdx === idx;
+                        return (
+                          <div
+                            key={item.key}
+                            onClick={() => setSelectedExpDocIdx(idx)}
+                            className={`p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition ${
+                              isActive
+                                ? 'border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500/40 shadow-xs'
+                                : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50 hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className={`px-2 py-0.5 rounded border text-[10px] font-extrabold shrink-0 ${item.badgeClass}`}>
+                                  {item.badgeCode}
+                                </span>
+                                <span className="font-bold text-slate-900 truncate">
+                                  {item.title}
+                                </span>
                               </div>
+                              {item.subtitle && (
+                                <div className="text-[11px] text-slate-500 mt-1">
+                                  {item.subtitle}
+                                </div>
+                              )}
+                            </div>
+                            {item.url && (
+                              <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={ev => ev.stopPropagation()}
+                                className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-emerald-800 font-bold inline-flex items-center gap-1 shrink-0"
+                              >
+                                <span>เปิดไฟล์</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
                             )}
                           </div>
-                          {b.url && (
+                        );
+                      })}
+                    </div>
+
+                    {/* Inline Image / PDF Preview Box */}
+                    {activeExpPreviewDoc && (
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl overflow-hidden flex flex-col min-h-[420px]">
+                        <div className="px-3.5 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-800 truncate">
+                              #{safeExpDocIdx + 1} · {activeExpPreviewDoc.title}
+                            </div>
+                            {activeExpPreviewDoc.subtitle && (
+                              <div className="text-[11px] text-slate-500 truncate">{activeExpPreviewDoc.subtitle}</div>
+                            )}
+                          </div>
+                          {activeExpPreviewDoc.url && (
                             <a
-                              href={b.url}
+                              href={activeExpPreviewDoc.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-emerald-800 font-bold inline-flex items-center gap-1 shrink-0"
+                              className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-emerald-700 font-bold inline-flex items-center gap-1 shrink-0"
                             >
-                              <span>เปิดไฟล์</span>
+                              <span>เปิดแท็บใหม่</span>
                               <ExternalLink className="w-3 h-3" />
                             </a>
                           )}
                         </div>
-                      );
-                    })}
+
+                        {expDocEmbedUrl ? (
+                          <iframe
+                            key={activeExpPreviewDoc.key}
+                            src={expDocEmbedUrl}
+                            title={activeExpPreviewDoc.title || 'Document Preview'}
+                            className="w-full flex-1 min-h-[380px] border-0 bg-white"
+                          />
+                        ) : (
+                          <div className="flex-1 flex flex-col items-center justify-center text-slate-400 p-6 gap-2">
+                            <Wallet className="w-10 h-10 opacity-30" />
+                            <div className="font-bold text-slate-500">รายการนี้ไม่มีลิงก์รูปภาพบิล</div>
+                          </div>
+                        )}
+
+                        {bundlePreviewList.length > 1 && (
+                          <div className="px-3.5 py-2 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
+                            <button
+                              type="button"
+                              disabled={safeExpDocIdx <= 0}
+                              onClick={() => setSelectedExpDocIdx(Math.max(safeExpDocIdx - 1, 0))}
+                              className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 font-bold disabled:opacity-40"
+                            >
+                              ← ก่อนหน้า
+                            </button>
+                            <span className="font-bold text-slate-600">
+                              ใบที่ {safeExpDocIdx + 1} / {bundlePreviewList.length}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={safeExpDocIdx >= bundlePreviewList.length - 1}
+                              onClick={() => setSelectedExpDocIdx(Math.min(safeExpDocIdx + 1, bundlePreviewList.length - 1))}
+                              className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 font-bold disabled:opacity-40"
+                            >
+                              ถัดไป →
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -2424,7 +2506,7 @@ export default function AdminModule() {
       return (
         <tr
           key={e.id}
-          onClick={() => setEditingExpId(e.id)}
+          onClick={() => { setSelectedExpDocIdx(0); setEditingExpId(e.id); }}
           className={`transition cursor-pointer ${isIncomplete ? 'bg-amber-50/40 hover:bg-amber-50/80' : 'hover:bg-slate-50'}`}
         >
           <td className="py-3 px-3 text-center" onClick={ev => ev.stopPropagation()}>
@@ -2523,14 +2605,14 @@ export default function AdminModule() {
               </button>
             ) : isIncomplete ? (
               <button
-                onClick={() => setEditingExpId(e.id)}
+                onClick={() => { setSelectedExpDocIdx(0); setEditingExpId(e.id); }}
                 className="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold"
               >
                 {L.checkBtn}
               </button>
             ) : (
               <button
-                onClick={() => setEditingExpId(e.id)}
+                onClick={() => { setSelectedExpDocIdx(0); setEditingExpId(e.id); }}
                 className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold"
               >
                 {L.detailBtn}
