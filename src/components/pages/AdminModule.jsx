@@ -690,6 +690,13 @@ export default function AdminModule() {
   const [expSearch, setExpSearch] = useState('');
   const [expMonth, setExpMonth] = useState('');
   const [groupByStatus, setGroupByStatus] = useState(false);
+  const [expPage, setExpPage] = useState(1);
+  const [pcPage, setPcPage] = useState(1);
+  const PAGE_SIZE = 20;
+
+  useEffect(() => {
+    setExpPage(1);
+  }, [bucketFilter, typeFilter, expSearch, expMonth, groupByStatus]);
 
   const [selectedExpIds, setSelectedExpIds] = useState([]);
   const [creatingDirect, setCreatingDirect] = useState(false);
@@ -715,6 +722,10 @@ export default function AdminModule() {
   const [settingsTab, setSettingsTab] = useState('SUPPLIERS');
   const [pcSearch, setPcSearch] = useState('');
   const [pcPeriodFilter, setPcPeriodFilter] = useState('INIT');
+
+  useEffect(() => {
+    setPcPage(1);
+  }, [pcSearch, pcPeriodFilter]);
   const [pcModalOpen, setPcModalOpen] = useState(false);
   const [editingPcRow, setEditingPcRow] = useState(null);
   const [pcEntryType, setPcEntryType] = useState('OUT');
@@ -950,6 +961,13 @@ export default function AdminModule() {
         return String(b.docDate || '').localeCompare(String(a.docDate || ''));
       });
   }, [baseForKpi, bucketFilter]);
+
+  const totalExpPages = Math.max(1, Math.ceil(filteredExpenses.length / PAGE_SIZE));
+  const safeExpPage = Math.min(expPage, totalExpPages);
+  const paginatedExpenses = useMemo(() => {
+    const start = (safeExpPage - 1) * PAGE_SIZE;
+    return filteredExpenses.slice(start, start + PAGE_SIZE);
+  }, [filteredExpenses, safeExpPage]);
 
   const sumGross = (arr) => arr.reduce((s, x) => s + Number(x.grossAmount || 0), 0);
 
@@ -2877,14 +2895,14 @@ export default function AdminModule() {
                         <td colSpan={9} className="py-10 text-center text-slate-400">—</td>
                       </tr>
                     ) : !groupByStatus ? (
-                      filteredExpenses.map(renderExpenseRow)
+                      paginatedExpenses.map(renderExpenseRow)
                     ) : (
                       [
                         { key: 'CONFIRMED', label: L.kpiReadyTitle },
                         { key: 'INCOMPLETE', label: L.kpiIncTitle },
                         { key: 'SENT_PAID', label: L.kpiPaidTitle }
                       ].map(grp => {
-                        const items = filteredExpenses.filter(x => x.bucket === grp.key);
+                        const items = paginatedExpenses.filter(x => x.bucket === grp.key);
                         if (!items.length) return null;
                         return (
                           <React.Fragment key={grp.key}>
@@ -2904,6 +2922,39 @@ export default function AdminModule() {
                   </tbody>
                 </table>
               </div>
+
+              {filteredExpenses.length > PAGE_SIZE && (
+                <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="text-slate-600 font-semibold">
+                    {lang === 'EN'
+                      ? `Showing ${((safeExpPage - 1) * PAGE_SIZE) + 1}–${Math.min(safeExpPage * PAGE_SIZE, filteredExpenses.length)} of ${filteredExpenses.length}`
+                      : lang === 'JP'
+                      ? `${filteredExpenses.length} 件中 ${((safeExpPage - 1) * PAGE_SIZE) + 1}–${Math.min(safeExpPage * PAGE_SIZE, filteredExpenses.length)} 件を表示`
+                      : `แสดง ${((safeExpPage - 1) * PAGE_SIZE) + 1}–${Math.min(safeExpPage * PAGE_SIZE, filteredExpenses.length)} จากทั้งหมด ${filteredExpenses.length} ${L.unitItems}`}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={safeExpPage <= 1}
+                      onClick={() => setExpPage(p => Math.max(1, p - 1))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 disabled:opacity-40"
+                    >
+                      ← {lang === 'EN' ? 'Prev' : lang === 'JP' ? '前へ' : 'ก่อนหน้า'}
+                    </button>
+                    <span className="px-2.5 py-1 rounded-lg bg-[#0D3A29] text-white font-extrabold">
+                      {safeExpPage} / {totalExpPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safeExpPage >= totalExpPages}
+                      onClick={() => setExpPage(p => Math.min(totalExpPages, p + 1))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 disabled:opacity-40"
+                    >
+                      {lang === 'EN' ? 'Next' : lang === 'JP' ? '次へ' : 'ถัดไป'} →
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </>
         ) : (
@@ -3626,7 +3677,12 @@ export default function AdminModule() {
               <tbody className="divide-y divide-slate-100">
                 {filteredPc.length === 0 ? (
                   <tr><td colSpan={7} className="py-10 text-center text-slate-400">{L.pcEmptyText}</td></tr>
-                ) : filteredPc.map(item => (
+                ) : (() => {
+                  const totalPcPages = Math.max(1, Math.ceil(filteredPc.length / PAGE_SIZE));
+                  const safePcPage = Math.min(pcPage, totalPcPages);
+                  const pcSlice = filteredPc.slice((safePcPage - 1) * PAGE_SIZE, safePcPage * PAGE_SIZE);
+                  return pcSlice;
+                })().map(item => (
                   <tr
                     key={item.id}
                     onClick={() => openEditPcModal(item)}
@@ -3673,6 +3729,43 @@ export default function AdminModule() {
               </tbody>
             </table>
           </div>
+
+          {filteredPc.length > PAGE_SIZE && (() => {
+            const totalPcPages = Math.max(1, Math.ceil(filteredPc.length / PAGE_SIZE));
+            const safePcPage = Math.min(pcPage, totalPcPages);
+            return (
+              <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="text-slate-600 font-semibold">
+                  {lang === 'EN'
+                    ? `Showing ${((safePcPage - 1) * PAGE_SIZE) + 1}–${Math.min(safePcPage * PAGE_SIZE, filteredPc.length)} of ${filteredPc.length}`
+                    : lang === 'JP'
+                    ? `${filteredPc.length} 件中 ${((safePcPage - 1) * PAGE_SIZE) + 1}–${Math.min(safePcPage * PAGE_SIZE, filteredPc.length)} 件を表示`
+                    : `แสดง ${((safePcPage - 1) * PAGE_SIZE) + 1}–${Math.min(safePcPage * PAGE_SIZE, filteredPc.length)} จากทั้งหมด ${filteredPc.length} ${L.unitItems}`}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={safePcPage <= 1}
+                    onClick={() => setPcPage(p => Math.max(1, p - 1))}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 disabled:opacity-40"
+                  >
+                    ← {lang === 'EN' ? 'Prev' : lang === 'JP' ? '前へ' : 'ก่อนหน้า'}
+                  </button>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#0D3A29] text-white font-extrabold">
+                    {safePcPage} / {totalPcPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePcPage >= totalPcPages}
+                    onClick={() => setPcPage(p => Math.min(totalPcPages, p + 1))}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 disabled:opacity-40"
+                  >
+                    {lang === 'EN' ? 'Next' : lang === 'JP' ? '次へ' : 'ถัดไป'} →
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {pcModalOpen && (() => {

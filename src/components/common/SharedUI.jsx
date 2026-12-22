@@ -50,45 +50,94 @@ export function KpiCard({ badge, badgeColor = 'bg-blue-100 text-blue-800', amoun
   );
 }
 
-export function DataTable({ columns, data, onRowClick, emptyText }) {
+export function DataTable({ columns, data = [], onRowClick, emptyText, pageSize = 20 }) {
   const { lang } = useAccounting();
+  const [page, setPage] = React.useState(1);
+  const safeData = Array.isArray(data) ? data : [];
+
+  React.useEffect(() => {
+    setPage(1);
+  }, [safeData.length, pageSize]);
+
   const defaultEmpty = lang === 'EN' ? 'No records found' : lang === 'JP' ? 'データがありません' : 'ไม่มีข้อมูลรายการ';
   const displayEmpty = emptyText || defaultEmpty;
 
+  const totalPages = Math.max(1, Math.ceil(safeData.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const pagedData = pageSize > 0 ? safeData.slice(startIdx, startIdx + pageSize) : safeData;
+
+  const prevLabel = lang === 'EN' ? 'Prev' : lang === 'JP' ? '前へ' : 'ก่อนหน้า';
+  const nextLabel = lang === 'EN' ? 'Next' : lang === 'JP' ? '次へ' : 'ถัดไป';
+  const showingText = lang === 'EN'
+    ? `Showing ${startIdx + 1}–${Math.min(startIdx + pageSize, safeData.length)} of ${safeData.length}`
+    : lang === 'JP'
+    ? `${safeData.length} 件中 ${startIdx + 1}–${Math.min(startIdx + pageSize, safeData.length)} 件を表示`
+    : `แสดง ${startIdx + 1}–${Math.min(startIdx + pageSize, safeData.length)} จากทั้งหมด ${safeData.length} รายการ`;
+
   return (
-    <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
-      <table className="w-full text-sm text-left">
-        <thead className="bg-emerald-50/70 text-slate-600 text-xs uppercase border-b border-slate-200">
-          <tr>
-            {columns.map((col, idx) => (
-              <th key={idx} className={`py-3 px-4 whitespace-nowrap ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : ''}`}>
-                {col.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {data.length === 0 ? (
+    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead className="bg-emerald-50/70 text-slate-600 text-xs uppercase border-b border-slate-200">
             <tr>
-              <td colSpan={columns.length} className="py-10 text-center text-xs text-slate-400">{displayEmpty}</td>
+              {columns.map((col, idx) => (
+                <th key={idx} className={`py-3 px-4 whitespace-nowrap ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : ''}`}>
+                  {col.header}
+                </th>
+              ))}
             </tr>
-          ) : (
-            data.map((row, rIdx) => (
-              <tr
-                key={row.id || rIdx}
-                onClick={() => onRowClick && onRowClick(row)}
-                className={`hover:bg-slate-50 transition ${onRowClick ? 'cursor-pointer' : ''}`}
-              >
-                {columns.map((col, cIdx) => (
-                  <td key={cIdx} className={`py-3.5 px-4 ${col.nowrap ? 'whitespace-nowrap' : ''} ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : ''}`}>
-                    {col.render ? col.render(row) : row[col.accessor]}
-                  </td>
-                ))}
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {pagedData.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="py-10 text-center text-xs text-slate-400">{displayEmpty}</td>
               </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+            ) : (
+              pagedData.map((row, rIdx) => (
+                <tr
+                  key={row.id || startIdx + rIdx}
+                  onClick={() => onRowClick && onRowClick(row)}
+                  className={`hover:bg-slate-50 transition ${onRowClick ? 'cursor-pointer' : ''}`}
+                >
+                  {columns.map((col, cIdx) => (
+                    <td key={cIdx} className={`py-3.5 px-4 ${col.nowrap ? 'whitespace-nowrap' : ''} ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : ''}`}>
+                      {col.render ? col.render(row) : row[col.accessor]}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {pageSize > 0 && safeData.length > pageSize && (
+        <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="text-slate-600 font-semibold">{showingText}</div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 disabled:opacity-40"
+            >
+              ← {prevLabel}
+            </button>
+            <span className="px-2.5 py-1 rounded-lg bg-[#0D3A29] text-white font-extrabold">
+              {safePage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 disabled:opacity-40"
+            >
+              {nextLabel} →
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
