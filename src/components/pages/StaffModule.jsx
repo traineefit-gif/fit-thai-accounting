@@ -1029,85 +1029,54 @@ export default function StaffModule() {
 
     return (
       <div className="space-y-3.5">
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl font-extrabold text-slate-900">{titleLabel}</h1>
+        <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="px-3 py-1.5 rounded-xl bg-[#F6FCF8] border border-[#0D3A29]">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10.5px] font-bold text-slate-700 whitespace-nowrap">
+                  {lang === 'EN' ? '💰 Current Cash on Hand' : lang === 'JP' ? '💰 現在の残高' : '💰 ยอดคงเหลือในมือ'}
+                </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {lang === 'EN'
-                  ? 'Record department petty cash expenses (receipts are uploaded via Google Drive)'
-                  : lang === 'JP'
-                  ? '部門の小口現金支出を記録します（領収書はGoogle Driveからアップロード）'
-                  : 'จดรับ-จ่ายเงินสดย่อยประจำแผนก (อัปโหลดบิลผ่าน Google Drive)'}
-              </p>
+              <div className="text-base font-black text-[#0D3A29] leading-tight">
+                ฿ {latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
             </div>
 
-            <div className="h-12 w-px bg-slate-200 hidden xl:block" />
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="px-4 py-2 rounded-xl bg-[#F6FCF8] border-2 border-[#0D3A29]">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-extrabold text-slate-700">
-                    {lang === 'EN' ? '💰 Current Cash on Hand' : lang === 'JP' ? '💰 現在の残高' : '💰 ยอดคงเหลือในมือ'}
-                  </span>
-                </div>
-                <div className="text-xl font-black text-[#0D3A29] leading-tight mt-0.5">
-                  ฿ {latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
+            <div className="px-3 py-1.5 rounded-xl bg-[#FFFDF8] border border-amber-300">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10.5px] font-bold text-amber-900 whitespace-nowrap">
+                  {lang === 'EN' ? '📤 Outflow' : lang === 'JP' ? '📤 出金合計' : '📤 จ่ายออกไป'} ({formatPeriodLabel(activePeriod)})
+                </span>
               </div>
-
-              <div className="px-4 py-2 rounded-xl bg-[#FFFDF8] border border-amber-300">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-extrabold text-amber-900">
-                    {lang === 'EN' ? '📤 Outflow' : lang === 'JP' ? '📤 出金合計' : '📤 จ่ายออกไป'} ({formatPeriodLabel(activePeriod)})
-                  </span>
-                </div>
-                <div className="flex items-baseline gap-2.5 mt-0.5">
-                  <span className="text-xl font-black text-amber-700 leading-tight">
-                    - ฿ {periodOutTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                  <span className="text-[11px] font-semibold text-amber-800/80">
-                    ({periodOutItems.length} {t.itemsCount || 'รายการ'})
-                  </span>
-                </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-base font-black text-amber-700 leading-tight whitespace-nowrap">
+                  - ฿ {periodOutTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+                <span className="text-[10px] font-semibold text-amber-800/80 whitespace-nowrap">
+                  ({periodOutItems.length})
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => openPcModal('IN')}
-              className="px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5 transition"
+              className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold inline-flex items-center gap-1 transition whitespace-nowrap"
             >
-              <ArrowDownCircle className="w-4 h-4 text-emerald-700" />
+              <ArrowDownCircle className="w-3.5 h-3.5 text-emerald-700" />
               <span>+ รับเงินเข้า (In)</span>
             </button>
             <button
               type="button"
               onClick={() => openPcModal('OUT')}
-              className="px-4 py-2.5 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition"
+              className="px-3 py-1.5 rounded-xl bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-extrabold inline-flex items-center gap-1 shadow-sm transition whitespace-nowrap"
             >
-              <ArrowUpCircle className="w-4 h-4 text-emerald-300" />
+              <ArrowUpCircle className="w-3.5 h-3.5 text-emerald-300" />
               <span>+ จดจ่าย (Out)</span>
             </button>
           </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-extrabold text-slate-700 mr-1">⚡ บันทึกด่วน:</span>
-          {quickTypes.map(qt => (
-            <button
-              key={qt.val}
-              type="button"
-              onClick={() => openPcModal('OUT', qt.val)}
-              className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-900 hover:border-emerald-300 border border-slate-200 font-bold text-slate-700 transition"
-            >
-              {qt.label}
-            </button>
-          ))}
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
