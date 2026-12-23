@@ -3444,7 +3444,45 @@ export default function AdminModule() {
     const periodOutItems = periodItems.filter(x => Number(x.outAmount || 0) > 0);
     const periodOutTotal = periodOutItems.reduce((s, x) => s + Number(x.outAmount || 0), 0);
 
-    const pendingPcDocs = documents.filter(d => d.track === 'PETTY_CASH' && d.pettyCashSubType === 'Admin' && !d.expenseId && !d.purchaseId);
+    // เช็กซ้ำ 3 ด่าน: File ID -> RefNo/PartnerRefNo -> วันที่ + ยอดเงิน
+    const extractDriveId = (url) => {
+      const m = String(url || '').match(/\/d\/([a-zA-Z0-9_-]{15,})/) || String(url || '').match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
+      return m ? m[1] : '';
+    };
+    const normRef = (v) => String(v || '').replace(/^'/, '').replace(/[\s\-_./\\#:]+/g, '').toLowerCase();
+
+    const recordedFileIds = new Set(pcList.map(p => extractDriveId(p.linkFile)).filter(Boolean));
+    const recordedRefs = new Set(
+      pcList.map(p => normRef(p.refNo)).filter(r => r.length >= 8)
+    );
+    const recordedDateAmt = new Set(
+      pcList
+        .filter(p => Number(p.outAmount || 0) > 0 && p.date)
+        .map(p => `${String(p.date).slice(0, 10).replace(/\//g, '-')}|${Number(p.outAmount).toFixed(2)}`)
+    );
+
+    const pendingPcDocs = documents.filter(d => {
+      if (d.track !== 'PETTY_CASH' || d.pettyCashSubType !== 'Admin' || d.expenseId || d.purchaseId) return false;
+
+      // ด่านที่ 1: เทียบ File ID ของ Google Drive
+      const docFid = extractDriveId(d.fileUrl);
+      if (docFid && recordedFileIds.has(docFid)) return false;
+
+      // ด่านที่ 2: เทียบเลขที่ทำรายการ (RefNo / PartnerRefNo)
+      const docRef = normRef(d.invoiceNo);
+      const docPartnerRef = normRef(d.partnerRefNo);
+      if ((docRef.length >= 8 && recordedRefs.has(docRef)) || (docPartnerRef.length >= 8 && recordedRefs.has(docPartnerRef))) {
+        return false;
+      }
+
+      // ด่านที่ 3 (สำรอง): เทียบวันที่ + ยอดเงิน เฉพาะกรณีไม่มีเลขที่รายการยาวๆ
+      if (docRef.length < 8 && docPartnerRef.length < 8) {
+        const docKey = `${String(d.receiptDate || '').slice(0, 10).replace(/\//g, '-')}|${Number(d.amountThb || d.amount || 0).toFixed(2)}`;
+        if (recordedDateAmt.has(docKey)) return false;
+      }
+
+      return true;
+    });
 
     const filteredPc = periodItems.filter(item => {
       const q = pcSearch.trim().toLowerCase();
