@@ -3777,6 +3777,7 @@ export default function AdminModule() {
         {pcModalOpen && (() => {
           const rawLink = String(pcForm.linkFile || editingPcRow?.linkFile || '').trim();
           const isValidUrl = /^https?:\/\//i.test(rawLink);
+          const showPreview = Boolean(editingPcRow || isValidUrl);
 
           return (
             <Modal
@@ -3786,14 +3787,14 @@ export default function AdminModule() {
                   : (pcEntryType === 'IN' ? L.pcModalInTitle : L.pcModalOutTitle)
               }
               onClose={() => { setEditingPcRow(null); setPcModalOpen(false); }}
-              maxWidth={editingPcRow ? 'max-w-5xl' : 'max-w-xl'}
+              maxWidth={showPreview ? 'max-w-5xl' : 'max-w-xl'}
             >
-              <div className={`grid grid-cols-1 ${editingPcRow ? 'md:grid-cols-12 gap-5' : ''} max-h-[82vh] overflow-y-auto text-xs`}>
-                {editingPcRow && (
+              <div className={`grid grid-cols-1 ${showPreview ? 'md:grid-cols-12 gap-5' : ''} max-h-[82vh] overflow-y-auto text-xs`}>
+                {showPreview && (
                   <div className="md:col-span-6 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden min-h-[420px] flex flex-col">
                     <div className="px-3 py-2 bg-slate-100 border-b flex items-center justify-between gap-2">
                       <span className="font-bold text-slate-700 truncate">
-                        {editingPcRow.memo || editingPcRow.typeDetail || `บิล #${editingPcRow.seqNo || editingPcRow.id}`}
+                        {editingPcRow?.memo || pcForm.memo || editingPcRow?.typeDetail || pcForm.typeDetail || 'พรีวิวใบเสร็จ'}
                       </span>
                       {isValidUrl && (
                         <a
@@ -3809,18 +3810,18 @@ export default function AdminModule() {
                     </div>
                     <DrivePreviewBox
                       url={rawLink}
-                      label={editingPcRow.memo || editingPcRow.typeDetail || `บิล #${editingPcRow.seqNo || editingPcRow.id}`}
-                      date={pcForm.date || editingPcRow.date}
-                      memo={pcForm.memo || editingPcRow.memo}
-                      typeDetail={pcForm.typeDetail || editingPcRow.typeDetail}
-                      amount={pcForm.amount || editingPcRow.outAmount || editingPcRow.inAmount}
+                      label={editingPcRow?.memo || pcForm.memo || 'พรีวิวใบเสร็จ'}
+                      date={pcForm.date || editingPcRow?.date}
+                      memo={pcForm.memo || editingPcRow?.memo}
+                      typeDetail={pcForm.typeDetail || editingPcRow?.typeDetail}
+                      amount={pcForm.amount || editingPcRow?.outAmount || editingPcRow?.inAmount}
                     />
                   </div>
                 )}
 
                 <form
                   onSubmit={handlePcSubmit}
-                  className={`${editingPcRow ? 'md:col-span-6' : ''} space-y-3.5 flex flex-col justify-between`}
+                  className={`${showPreview ? 'md:col-span-6' : ''} space-y-3.5 flex flex-col justify-between`}
                 >
                   <div className="space-y-3.5">
                     <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
