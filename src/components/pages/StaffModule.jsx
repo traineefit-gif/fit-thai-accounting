@@ -1,5 +1,5 @@
 // ============================================================================
-// STAFF MODULE v3 (Complete: Clean SaaS UI + Row Click + Claim Receipt Preview + Petty Cash)
+// STAFF MODULE v3.1 (Clean SaaS UI - Stepper Removed + Claim Receipt Preview)
 // ตำแหน่งไฟล์ในโปรเจกต์: src/components/pages/StaffModule.jsx
 // ============================================================================
 
@@ -201,7 +201,7 @@ export default function StaffModule() {
   const [savingPc, setSavingPc] = useState(false);
 
   // ========================================================================
-  // 1. หน้า เอกสาร (MY EXPENSES / ADVANCE)
+  // 1. หน้า เอกสาร (MY EXPENSES / ADVANCE) — เอา Stepper ออกแล้ว
   // ========================================================================
   if (activeMenu === 'my-expenses') {
     const staffDocs = documents.filter(d => d.track === 'STAFF');
@@ -223,54 +223,9 @@ export default function StaffModule() {
     const selectedTotal = selectedDocs.reduce((s, d) => s + Number(d.amountThb || 0), 0);
     const pendingTotal = pending.reduce((s, d) => s + Number(d.amountThb || 0), 0);
     const confirmedTotal = confirmed.reduce((s, d) => s + Number(d.amountThb || 0), 0);
-    const currentStep = pending.length > 0 ? 2 : confirmed.length > 0 ? 3 : 4;
 
     return (
       <div className="space-y-4 pb-20">
-        {/* Interactive Workflow Stepper */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div className="text-xs font-extrabold text-emerald-800 uppercase tracking-wide">
-              {t.staffFlowTitle}
-            </div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-[11px] font-medium text-slate-500">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>{C.driveHint}</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
-            {[
-              { step: 1, title: t.staffStep1Title, desc: t.staffStep1Desc, done: true, targetTab: 'ALL' },
-              { step: 2, title: t.staffStep2Title, desc: `${t.staffStep2Desc}: ${pending.length} ${t.itemsCount}`, done: pending.length === 0, targetTab: 'PENDING' },
-              { step: 3, title: t.staffStep3Title, desc: `${t.staffStep3Desc}: ${confirmed.length} ${t.itemsCount}`, done: confirmed.length === 0 && pending.length === 0, targetTab: 'CONFIRMED' },
-              { step: 4, title: t.staffStep4Title, desc: `${submitted.length} ${t.itemsCount}`, done: false, targetTab: 'SUBMITTED' }
-            ].map(s => {
-              const isActive = (s.targetTab !== 'ALL' && docTab === s.targetTab) || (docTab === 'ALL' && currentStep === s.step);
-              return (
-                <button
-                  key={s.step}
-                  type="button"
-                  onClick={() => setDocTab(s.targetTab)}
-                  className={`text-left p-3 rounded-xl border transition-all ${
-                    isActive
-                      ? 'bg-emerald-50/80 border-emerald-600 ring-1 ring-emerald-600 shadow-sm'
-                      : s.done
-                        ? 'bg-slate-50/70 border-slate-200 hover:border-emerald-300'
-                        : 'bg-white border-slate-200 hover:border-emerald-300'
-                  }`}
-                >
-                  <div className="font-bold text-slate-900 flex items-center justify-between gap-1">
-                    <span>{s.title}</span>
-                    {s.done && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">{s.desc}</div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
         {/* Summary KPI Cards + Primary Select Action */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
           <div className="md:col-span-4 bg-white rounded-2xl border border-slate-200 px-5 py-3.5 shadow-sm flex items-center justify-between">
@@ -334,7 +289,7 @@ export default function StaffModule() {
           </div>
         </div>
 
-        {/* Filter Tabs + Search Bar */}
+        {/* Filter Tabs + Drive Sync Hint + Search Bar */}
         <div className="bg-white rounded-2xl border border-slate-200 p-2.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1">
             {[
@@ -361,19 +316,25 @@ export default function StaffModule() {
             ))}
           </div>
 
-          <div className="relative min-w-[240px] flex-1 sm:flex-initial">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-            <input
-              type="search"
-              value={docSearch}
-              onChange={e => setDocSearch(e.target.value)}
-              placeholder={C.searchDocPlaceholder}
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none text-xs"
-            />
+          <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <div className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-[11px] font-medium text-slate-500">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span>{C.driveHint}</span>
+            </div>
+            <div className="relative min-w-[220px] flex-1 sm:flex-initial">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="search"
+                value={docSearch}
+                onChange={e => setDocSearch(e.target.value)}
+                placeholder={C.searchDocPlaceholder}
+                className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none text-xs"
+              />
+            </div>
           </div>
         </div>
 
-        {/* Documents DataTable (ทุกแถวคลิกเปิดดู/ตรวจบิลได้) */}
+        {/* Documents DataTable */}
         <DataTable
           data={filteredDocs}
           onRowClick={(d) => setEditingDoc({ ...d })}
