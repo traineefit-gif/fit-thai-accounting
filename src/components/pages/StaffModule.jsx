@@ -1,5 +1,5 @@
 // ============================================================================
-// STAFF MODULE v3.2 (Clean SaaS UI + AI Re-Extract Button)
+// STAFF MODULE v3.3 (Clean SaaS UI + AI Re-Extract + Auto FX THB Conversion)
 // ตำแหน่งไฟล์ในโปรเจกต์: src/components/pages/StaffModule.jsx
 // ============================================================================
 
@@ -211,20 +211,29 @@ export default function StaffModule() {
         docId: editingDoc.id
       });
       if (res?.ok) {
-        setEditingDoc(prev => ({
-          ...prev,
-          docType: res.docType || prev.docType,
-          receiptDate: res.paymentDate || prev.receiptDate,
-          supplier: res.payeeName || prev.supplier,
-          taxId: res.taxId || prev.taxId,
-          invoiceNo: res.refNo || prev.invoiceNo,
-          currency: res.currency || prev.currency,
-          amount: res.amount > 0 ? res.amount : prev.amount,
-          amountThb: res.amount > 0 ? res.amount : prev.amountThb,
-          vat: res.vat !== undefined ? res.vat : prev.vat,
-          wht: res.wht !== undefined ? res.wht : prev.wht,
-          description: res.memo || prev.description
-        }));
+        setEditingDoc(prev => {
+          const newCur = (res.currency || prev.currency || 'THB').toUpperCase();
+          const newAmt = res.amount > 0 ? Number(res.amount) : Number(prev.amount || 0);
+          const newRate = newCur === 'THB' ? 1 : (Number(res.exchangeRate) || Number(prev.exchangeRate) || 0);
+          const newAmtThb = newCur === 'THB'
+            ? newAmt
+            : (newRate > 0 ? Math.round(newAmt * newRate * 100) / 100 : newAmt);
+          return {
+            ...prev,
+            docType: res.docType || prev.docType,
+            receiptDate: res.paymentDate || prev.receiptDate,
+            supplier: res.payeeName || prev.supplier,
+            taxId: res.taxId || prev.taxId,
+            invoiceNo: res.refNo || prev.invoiceNo,
+            currency: newCur,
+            exchangeRate: newRate,
+            amount: newAmt,
+            amountThb: newAmtThb,
+            vat: res.vat !== undefined ? res.vat : prev.vat,
+            wht: res.wht !== undefined ? res.wht : prev.wht,
+            description: res.memo || prev.description
+          };
+        });
         notify('AI อ่านข้อมูลจากบิลใหม่เรียบร้อยแล้ว', 'success');
       } else {
         notify('ไม่สามารถอ่านข้อมูลใหม่ได้', 'warning');
@@ -404,9 +413,16 @@ export default function StaffModule() {
             {
               header: t.colAmountThb, align: 'right', nowrap: true,
               render: d => (
-                <span className="font-extrabold text-slate-900 tabular-nums">
-                  {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
+                <div className="text-right">
+                  <span className="font-extrabold text-slate-900 tabular-nums">
+                    {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                  {d.currency && d.currency !== 'THB' && (
+                    <div className="text-[10px] text-slate-400 font-mono">
+                      ({d.currency} {Number(d.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                    </div>
+                  )}
+                </div>
               )
             },
             { header: t.colStatus, nowrap: true, render: d => <StatusBadge status={d.status} /> },
@@ -584,14 +600,85 @@ export default function StaffModule() {
                     </div>
                   </div>
 
+                  {/* แถวสกุลเงิน & อัตราแลกเปลี่ยน (Auto FX -> THB) */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="font-bold text-slate-600">สกุลเงิน (Currency)</label>
+                      <select
+                        value={editingDoc.currency || 'THB'}
+                        onChange={e => {
+                          const newCur = e.target.value;
+                          const rate = newCur === 'THB' ? 1 : (Number(editingDoc.exchangeRate) || 0);
+                          const baseAmt = Number(editingDoc.amount ?? editingDoc.amountThb ?? 0);
+                          setEditingDoc({
+                            ...editingDoc,
+                            currency: newCur,
+                            exchangeRate: rate,
+                            amountThb: newCur === 'THB' ? baseAmt : (rate > 0 ? Math.round(baseAmt * rate * 100) / 100 : baseAmt)
+                          });
+                        }}
+                        className="w-full mt-1 px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold"
+                      >
+                        <option value="THB">THB (บาท)</option>
+                        <option value="USD">USD ($)</option>
+                        <option value="JPY">JPY (¥)</option>
+                        <option value="EUR">EUR (€)</option>
+                        <option value="SGD">SGD (S$)</option>
+                      </select>
+                    </div>
+
+                    {editingDoc.currency && editingDoc.currency !== 'THB' && (
+                      <>
+                        <div>
+                          <label className="font-bold text-slate-600">เรท (1 {editingDoc.currency} = ? THB)</label>
+                          <input
+                            type="number"
+                            step="0.0001"
+                            placeholder="เช่น 34.50"
+                            value={editingDoc.exchangeRate || ''}
+                            onChange={e => {
+                              const rate = Number(e.target.value) || 0;
+                              const baseAmt = Number(editingDoc.amount ?? 0);
+                              setEditingDoc({
+                                ...editingDoc,
+                                exchangeRate: rate,
+                                amountThb: rate > 0 ? Math.round(baseAmt * rate * 100) / 100 : baseAmt
+                              });
+                            }}
+                            className="w-full mt-1 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 font-bold text-amber-900"
+                          />
+                        </div>
+                        <div>
+                          <label className="font-bold text-slate-600">ยอดเงินไทย (THB)</label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            readOnly
+                            value={editingDoc.amountThb || 0}
+                            className="w-full mt-1 px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 font-black text-emerald-800"
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-3 gap-3">
                     <div>
                       <label className="font-bold text-slate-600">ยอดเงินรวม ({editingDoc.currency || 'THB'}) *</label>
                       <input
                         type="number"
                         step="0.01"
-                        value={editingDoc.amountThb}
-                        onChange={e => setEditingDoc({ ...editingDoc, amountThb: Number(e.target.value), amount: Number(e.target.value) })}
+                        value={editingDoc.currency && editingDoc.currency !== 'THB' ? (editingDoc.amount ?? editingDoc.amountThb) : editingDoc.amountThb}
+                        onChange={e => {
+                          const val = Number(e.target.value);
+                          const isForeign = editingDoc.currency && editingDoc.currency !== 'THB';
+                          const rate = Number(editingDoc.exchangeRate) || 0;
+                          setEditingDoc({
+                            ...editingDoc,
+                            amount: val,
+                            amountThb: isForeign && rate > 0 ? Math.round(val * rate * 100) / 100 : val
+                          });
+                        }}
                         className="w-full mt-1 px-3 py-2 rounded-lg border border-slate-300 bg-white font-extrabold text-emerald-800"
                       />
                     </div>
