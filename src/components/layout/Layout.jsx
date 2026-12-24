@@ -11,6 +11,12 @@ import {
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 
+const LANG_OPTIONS = [
+  { code: 'EN', label: 'EN', flagUrl: 'https://flagcdn.com/w20/gb.png' },
+  { code: 'TH', label: 'TH', flagUrl: 'https://flagcdn.com/w20/th.png' },
+  { code: 'JP', label: 'JP', flagUrl: 'https://flagcdn.com/w20/jp.png' }
+];
+
 export default function Layout({ children }) {
   const {
     role, previewRole, changePreviewRole, lang, setLang, activeMenu, setActiveMenu, userProfile,
@@ -204,19 +210,32 @@ export default function Layout({ children }) {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            <div className="flex items-center bg-slate-100 p-0.5 sm:p-1 rounded-xl border border-slate-200">
-              {['EN', 'TH', 'JP'].map(code => (
-                <button
-                  key={code}
-                  onClick={() => setLang(code)}
-                  className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all ${
-                    lang === code ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {code}
-                </button>
-              ))}
+            {/* Language Switcher: Clean White Pill + ธงชาติ */}
+            <div className="inline-flex items-center p-0.5 sm:p-1 rounded-xl bg-slate-100/90 border border-slate-200/80 shadow-inner">
+              {LANG_OPTIONS.map((item) => {
+                const active = lang === item.code;
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => setLang(item.code)}
+                    className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all duration-200 ${
+                      active
+                        ? 'bg-white text-[#0D3A29] shadow-sm ring-1 ring-slate-200/70'
+                        : 'text-slate-500 hover:text-slate-800 hover:bg-white/60'
+                    }`}
+                  >
+                    <img
+                      src={item.flagUrl}
+                      alt={item.code}
+                      className="w-3.5 h-2.5 sm:w-4 sm:h-3 rounded-[2px] object-cover shadow-[0_0_0_1px_rgba(0,0,0,0.08)]"
+                    />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
+
             <button
               onClick={() => refreshAllData && refreshAllData(false)}
               disabled={loading}
