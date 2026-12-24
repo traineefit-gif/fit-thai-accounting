@@ -1,5 +1,5 @@
 // ============================================================================
-// STAFF MODULE v3.1 (Clean SaaS UI - Stepper Removed + Claim Receipt Preview)
+// STAFF MODULE v3.2 (Clean SaaS UI + AI Re-Extract Button)
 // ตำแหน่งไฟล์ในโปรเจกต์: src/components/pages/StaffModule.jsx
 // ============================================================================
 
@@ -7,7 +7,7 @@ import React, { useState, useEffect } from 'react';
 import {
   CheckCircle2, ArrowRight, Search, ExternalLink, Receipt, FileText,
   Eye, EyeOff, ArrowDownCircle, ArrowUpCircle, RefreshCw, Clock,
-  Banknote, FolderCheck, CheckSquare, X
+  Banknote, FolderCheck, CheckSquare, X, Sparkles
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { callGAS } from '../../services/gasApi';
@@ -175,6 +175,7 @@ export default function StaffModule() {
 
   const [selectedIds, setSelectedIds] = useState([]);
   const [editingDoc, setEditingDoc] = useState(null);
+  const [reExtracting, setReExtracting] = useState(false);
   const [showClaimModal, setShowClaimModal] = useState(false);
   const [claimTitle, setClaimTitle] = useState('');
   const [previewClaimDoc, setPreviewClaimDoc] = useState(null);
@@ -199,6 +200,41 @@ export default function StaffModule() {
     memo: ''
   });
   const [savingPc, setSavingPc] = useState(false);
+
+  const handleReExtractDoc = async () => {
+    if (!editingDoc?.id) return;
+    setReExtracting(true);
+    try {
+      const res = await callGAS('fitReExtractSlipForQuickPay', {
+        fy: editingDoc.fy || '',
+        row: editingDoc.row || -1,
+        docId: editingDoc.id
+      });
+      if (res?.ok) {
+        setEditingDoc(prev => ({
+          ...prev,
+          docType: res.docType || prev.docType,
+          receiptDate: res.paymentDate || prev.receiptDate,
+          supplier: res.payeeName || prev.supplier,
+          taxId: res.taxId || prev.taxId,
+          invoiceNo: res.refNo || prev.invoiceNo,
+          currency: res.currency || prev.currency,
+          amount: res.amount > 0 ? res.amount : prev.amount,
+          amountThb: res.amount > 0 ? res.amount : prev.amountThb,
+          vat: res.vat !== undefined ? res.vat : prev.vat,
+          wht: res.wht !== undefined ? res.wht : prev.wht,
+          description: res.memo || prev.description
+        }));
+        notify('AI อ่านข้อมูลจากบิลใหม่เรียบร้อยแล้ว', 'success');
+      } else {
+        notify('ไม่สามารถอ่านข้อมูลใหม่ได้', 'warning');
+      }
+    } catch (err) {
+      notify(`ให้ AI อ่านใหม่ไม่สำเร็จ: ${err.message}`, 'error');
+    } finally {
+      setReExtracting(false);
+    }
+  };
 
   // ========================================================================
   // 1. หน้า เอกสาร (MY EXPENSES / ADVANCE) — เอา Stepper ออกแล้ว
@@ -620,26 +656,42 @@ export default function StaffModule() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+                <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-200">
                   <button
                     type="button"
-                    onClick={() => setEditingDoc(null)}
-                    className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold"
+                    onClick={handleReExtractDoc}
+                    disabled={reExtracting}
+                    className="px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold inline-flex items-center gap-1.5 disabled:opacity-60 transition"
                   >
-                    {C.cancelBtn}
+                    {reExtracting ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-4 h-4 text-indigo-600" />
+                    )}
+                    <span>{reExtracting ? 'กำลังให้ AI อ่าน...' : 'ให้ AI อ่านใหม่'}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      confirmStaffReceipt(editingDoc);
-                      setSelectedIds(prev => Array.from(new Set([...prev, editingDoc.id])));
-                      setEditingDoc(null);
-                    }}
-                    className="px-5 py-2 rounded-xl bg-[#0F4C3A] hover:bg-[#14634C] text-white font-extrabold inline-flex items-center gap-1.5 shadow-sm"
-                  >
-                    <CheckCircle2 className="w-4 h-4 text-emerald-300" />
-                    <span>{t.btnCheckConfirm}</span>
-                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingDoc(null)}
+                      className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold"
+                    >
+                      {C.cancelBtn}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        confirmStaffReceipt(editingDoc);
+                        setSelectedIds(prev => Array.from(new Set([...prev, editingDoc.id])));
+                        setEditingDoc(null);
+                      }}
+                      className="px-5 py-2 rounded-xl bg-[#0F4C3A] hover:bg-[#14634C] text-white font-extrabold inline-flex items-center gap-1.5 shadow-sm"
+                    >
+                      <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+                      <span>{t.btnCheckConfirm}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
