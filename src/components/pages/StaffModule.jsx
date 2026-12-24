@@ -1,12 +1,13 @@
 // ============================================================================
-// STAFF MODULE (DateInputYMD + DrivePreviewBox 4-Hint Proxy + Select Dropdown)
+// STAFF MODULE v3 (Complete: Clean SaaS UI + Row Click + Claim Receipt Preview + Petty Cash)
 // ตำแหน่งไฟล์ในโปรเจกต์: src/components/pages/StaffModule.jsx
 // ============================================================================
 
 import React, { useState, useEffect } from 'react';
 import {
   CheckCircle2, ArrowRight, Search, ExternalLink, Receipt, FileText,
-  Eye, EyeOff, ArrowDownCircle, ArrowUpCircle, RefreshCw
+  Eye, EyeOff, ArrowDownCircle, ArrowUpCircle, RefreshCw, Clock,
+  Banknote, FolderCheck, CheckSquare, X
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { callGAS } from '../../services/gasApi';
@@ -15,7 +16,7 @@ import { DataTable, StatusBadge, Modal, DateInputYMD, formatDateYMD } from '../c
 const CLAIM_UI = {
   TH: {
     claimTitleLabel: 'หัวข้อใบเบิก / รอบค่าใช้จ่าย (ไม่บังคับ)',
-    claimTitlePlaceholder: 'เช่น เบิกค่าเดินทาง & ทางด่วน เดือน ต.ค. 2026',
+    claimTitlePlaceholder: 'เช่น เบิกค่าเดินทาง & ทางด่วน เดือน ธ.ค. 2026',
     selectedListHeader: 'รายการใบเสร็จที่จะรวมในใบเบิกนี้',
     cancelBtn: 'ยกเลิก',
     submitClaimBtn: 'ยืนยันส่งใบเบิก →',
@@ -23,11 +24,17 @@ const CLAIM_UI = {
     viewBillBtn: 'ดูบิล',
     showingPrefix: 'แสดง',
     ofText: 'จาก',
-    closeWindowBtn: 'ปิดหน้าต่าง'
+    closeWindowBtn: 'ปิดหน้าต่าง',
+    tabAll: 'ทั้งหมด',
+    tabPending: 'รอดำเนินการ',
+    tabConfirmed: 'พร้อมส่งเบิก',
+    tabSubmitted: 'ส่งเบิกแล้ว',
+    searchDocPlaceholder: 'ค้นหาชื่อร้านค้า, รายละเอียด, วันที่...',
+    driveHint: 'โยนใบเสร็จเข้า Google Drive เพื่อให้นำเข้าระบบอัตโนมัติ'
   },
   EN: {
     claimTitleLabel: 'Settlement Title / Period (Optional)',
-    claimTitlePlaceholder: 'e.g., Travel & Tollway Reimbursement Oct 2026',
+    claimTitlePlaceholder: 'e.g., Travel & Tollway Reimbursement Dec 2026',
     selectedListHeader: 'Receipts included in this claim',
     cancelBtn: 'Cancel',
     submitClaimBtn: 'Confirm & Submit Claim →',
@@ -35,11 +42,17 @@ const CLAIM_UI = {
     viewBillBtn: 'View Bill',
     showingPrefix: 'Showing',
     ofText: 'of',
-    closeWindowBtn: 'Close'
+    closeWindowBtn: 'Close',
+    tabAll: 'All',
+    tabPending: 'Pending Review',
+    tabConfirmed: 'Ready to Claim',
+    tabSubmitted: 'Submitted',
+    searchDocPlaceholder: 'Search supplier, description, date...',
+    driveHint: 'Drop receipts in Google Drive for automatic AI extraction'
   },
   JP: {
     claimTitleLabel: '精算タイトル / 対象期間（任意）',
-    claimTitlePlaceholder: '例：2026年10月 交通費・高速代精算',
+    claimTitlePlaceholder: '例：2026年12月 交通費・高速代精算',
     selectedListHeader: 'この精算に含める領収書一覧',
     cancelBtn: 'キャンセル',
     submitClaimBtn: '精算を確定して提出 →',
@@ -47,30 +60,24 @@ const CLAIM_UI = {
     viewBillBtn: '領収書表示',
     showingPrefix: '表示中',
     ofText: '/',
-    closeWindowBtn: '閉じる'
+    closeWindowBtn: '閉じる',
+    tabAll: 'すべて',
+    tabPending: '確認待ち',
+    tabConfirmed: '精算可能',
+    tabSubmitted: '提出済み',
+    searchDocPlaceholder: '取引先・明細・日付で検索...',
+    driveHint: 'Google Driveに領収書を入れると自動で読み取ります'
   }
 };
 
 const getPcTypeBadgeClass = (typeDetail, inAmount = 0) => {
   const txt = String(typeDetail || '').toLowerCase();
-  if (inAmount > 0 || txt.includes('get money')) {
-    return 'bg-emerald-100 text-emerald-900 border-emerald-300'; // เขียวอ่อน
-  }
-  if (txt.includes('flash')) {
-    return 'bg-amber-100 text-amber-900 border-amber-300'; // เหลืองอ่อน
-  }
-  if (txt.includes('rider')) {
-    return 'bg-sky-100 text-sky-900 border-sky-300'; // ฟ้าอ่อน
-  }
-  if (txt.includes('transport') || txt.includes('เดินทาง')) {
-    return 'bg-indigo-100 text-indigo-900 border-indigo-300';
-  }
-  if (txt.includes('office') || txt.includes('อุปกรณ์')) {
-    return 'bg-purple-100 text-purple-900 border-purple-300';
-  }
-  if (txt.includes('meal') || txt.includes('entertainment') || txt.includes('รับรอง')) {
-    return 'bg-rose-100 text-rose-900 border-rose-300';
-  }
+  if (inAmount > 0 || txt.includes('get money')) return 'bg-emerald-100 text-emerald-900 border-emerald-300';
+  if (txt.includes('flash')) return 'bg-amber-100 text-amber-900 border-amber-300';
+  if (txt.includes('rider')) return 'bg-sky-100 text-sky-900 border-sky-300';
+  if (txt.includes('transport') || txt.includes('เดินทาง')) return 'bg-indigo-100 text-indigo-900 border-indigo-300';
+  if (txt.includes('office') || txt.includes('อุปกรณ์')) return 'bg-purple-100 text-purple-900 border-purple-300';
+  if (txt.includes('meal') || txt.includes('entertainment') || txt.includes('รับรอง')) return 'bg-rose-100 text-rose-900 border-rose-300';
   return 'bg-slate-100 text-slate-800 border-slate-200';
 };
 
@@ -170,9 +177,14 @@ export default function StaffModule() {
   const [editingDoc, setEditingDoc] = useState(null);
   const [showClaimModal, setShowClaimModal] = useState(false);
   const [claimTitle, setClaimTitle] = useState('');
+  const [previewClaimDoc, setPreviewClaimDoc] = useState(null);
+  const [docTab, setDocTab] = useState('ALL');
+  const [docSearch, setDocSearch] = useState('');
+
   const [viewingSet, setViewingSet] = useState(null);
   const [setSearchQuery, setSetSearchQuery] = useState('');
   const [previewingBillDoc, setPreviewingBillDoc] = useState(null);
+
   const [pcSearch, setPcSearch] = useState('');
   const [pcPeriodFilter, setPcPeriodFilter] = useState('INIT');
   const [pcModalOpen, setPcModalOpen] = useState(false);
@@ -188,121 +200,235 @@ export default function StaffModule() {
   });
   const [savingPc, setSavingPc] = useState(false);
 
+  // ========================================================================
+  // 1. หน้า เอกสาร (MY EXPENSES / ADVANCE)
+  // ========================================================================
   if (activeMenu === 'my-expenses') {
     const staffDocs = documents.filter(d => d.track === 'STAFF');
     const pending = staffDocs.filter(d => d.status === 'Pending' || d.status === 'Pending Review');
-    const confirmed = staffDocs.filter(d => d.status === 'Confirmed');
+    const confirmed = staffDocs.filter(d => d.status === 'Confirmed' && !d.settlementId);
+    const submitted = staffDocs.filter(d => Boolean(d.settlementId) || ['Submitted', 'Approved', 'Paid'].includes(d.status));
+
+    const filteredDocs = staffDocs.filter(d => {
+      if (docTab === 'PENDING' && !(d.status === 'Pending' || d.status === 'Pending Review')) return false;
+      if (docTab === 'CONFIRMED' && !(d.status === 'Confirmed' && !d.settlementId)) return false;
+      if (docTab === 'SUBMITTED' && !(Boolean(d.settlementId) || ['Submitted', 'Approved', 'Paid'].includes(d.status))) return false;
+      const q = docSearch.trim().toLowerCase();
+      if (!q) return true;
+      return [d.supplier, d.description, d.receiptDate, d.settlementId, String(d.amountThb || '')]
+        .join(' ').toLowerCase().includes(q);
+    });
+
     const selectedDocs = staffDocs.filter(d => selectedIds.includes(d.id));
     const selectedTotal = selectedDocs.reduce((s, d) => s + Number(d.amountThb || 0), 0);
-
+    const pendingTotal = pending.reduce((s, d) => s + Number(d.amountThb || 0), 0);
+    const confirmedTotal = confirmed.reduce((s, d) => s + Number(d.amountThb || 0), 0);
     const currentStep = pending.length > 0 ? 2 : confirmed.length > 0 ? 3 : 4;
 
     return (
-      <div className="space-y-5">
-        {/* Guided Workflow Stepper (3 ภาษา) */}
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <div className="text-xs font-bold text-emerald-800 uppercase mb-3">
-            {t.staffFlowTitle}
+      <div className="space-y-4 pb-20">
+        {/* Interactive Workflow Stepper */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="text-xs font-extrabold text-emerald-800 uppercase tracking-wide">
+              {t.staffFlowTitle}
+            </div>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-[11px] font-medium text-slate-500">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>{C.driveHint}</span>
+            </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
             {[
-              { step: 1, title: t.staffStep1Title, desc: t.staffStep1Desc, done: true },
-              { step: 2, title: t.staffStep2Title, desc: `${t.staffStep2Desc}: ${pending.length} ${t.itemsCount}`, done: pending.length === 0 },
-              { step: 3, title: t.staffStep3Title, desc: `${t.staffStep3Desc}: ${confirmed.length} ${t.itemsCount}`, done: confirmed.length === 0 && pending.length === 0 },
-              { step: 4, title: t.staffStep4Title, desc: t.staffStep4Desc, done: false }
-            ].map(s => (
-              <div key={s.step} className={`p-3 rounded-xl border ${
-                currentStep === s.step ? 'bg-emerald-50 border-emerald-600 ring-1 ring-emerald-600' : s.done ? 'bg-slate-50 border-slate-200 opacity-80' : 'bg-white border-slate-200'
-              }`}>
-                <div className="font-bold text-slate-900 flex items-center justify-between">
-                  <span>{s.title}</span>
-                  {s.done && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
-                </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">{s.desc}</div>
-              </div>
-            ))}
+              { step: 1, title: t.staffStep1Title, desc: t.staffStep1Desc, done: true, targetTab: 'ALL' },
+              { step: 2, title: t.staffStep2Title, desc: `${t.staffStep2Desc}: ${pending.length} ${t.itemsCount}`, done: pending.length === 0, targetTab: 'PENDING' },
+              { step: 3, title: t.staffStep3Title, desc: `${t.staffStep3Desc}: ${confirmed.length} ${t.itemsCount}`, done: confirmed.length === 0 && pending.length === 0, targetTab: 'CONFIRMED' },
+              { step: 4, title: t.staffStep4Title, desc: `${submitted.length} ${t.itemsCount}`, done: false, targetTab: 'SUBMITTED' }
+            ].map(s => {
+              const isActive = (s.targetTab !== 'ALL' && docTab === s.targetTab) || (docTab === 'ALL' && currentStep === s.step);
+              return (
+                <button
+                  key={s.step}
+                  type="button"
+                  onClick={() => setDocTab(s.targetTab)}
+                  className={`text-left p-3 rounded-xl border transition-all ${
+                    isActive
+                      ? 'bg-emerald-50/80 border-emerald-600 ring-1 ring-emerald-600 shadow-sm'
+                      : s.done
+                        ? 'bg-slate-50/70 border-slate-200 hover:border-emerald-300'
+                        : 'bg-white border-slate-200 hover:border-emerald-300'
+                  }`}
+                >
+                  <div className="font-bold text-slate-900 flex items-center justify-between gap-1">
+                    <span>{s.title}</span>
+                    {s.done && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">{s.desc}</div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Action Header & Summary */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex gap-4">
-            <div className="bg-white rounded-xl border px-5 py-3.5 min-w-[210px]">
-              <div className="text-xs font-semibold text-slate-500">{t.pendingReview}</div>
-              <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold text-amber-600">{pending.length}</span>
-                <span className="text-base font-bold">THB {pending.reduce((s, d) => s + Number(d.amountThb || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+        {/* Summary KPI Cards + Primary Select Action */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+          <div className="md:col-span-4 bg-white rounded-2xl border border-slate-200 px-5 py-3.5 shadow-sm flex items-center justify-between">
+            <div>
+              <div className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-amber-500" />
+                <span>{t.pendingReview}</span>
+              </div>
+              <div className="mt-1 flex items-baseline gap-2.5">
+                <span className="text-2xl font-black text-amber-600 tabular-nums">{pending.length}</span>
+                <span className="text-sm font-bold text-slate-700 tabular-nums">
+                  THB {pendingTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
               </div>
             </div>
-            <div className="bg-white rounded-xl border px-5 py-3.5 min-w-[210px]">
-              <div className="text-xs font-semibold text-slate-500">{t.confirmed}</div>
-              <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold text-emerald-600">{confirmed.length}</span>
-                <span className="text-base font-bold">THB {confirmed.reduce((s, d) => s + Number(d.amountThb || 0), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => setDocTab('PENDING')}
+              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold transition"
+            >
+              ดูรายการ
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="md:col-span-4 bg-white rounded-2xl border border-slate-200 px-5 py-3.5 shadow-sm flex items-center justify-between">
+            <div>
+              <div className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
+                <FolderCheck className="w-3.5 h-3.5 text-emerald-600" />
+                <span>{C.tabConfirmed}</span>
+              </div>
+              <div className="mt-1 flex items-baseline gap-2.5">
+                <span className="text-2xl font-black text-emerald-600 tabular-nums">{confirmed.length}</span>
+                <span className="text-sm font-bold text-slate-700 tabular-nums">
+                  THB {confirmedTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDocTab('CONFIRMED')}
+              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold transition"
+            >
+              ดูรายการ
+            </button>
+          </div>
+
+          <div className="md:col-span-4 flex items-center justify-end gap-2">
             {confirmed.length > 0 && selectedIds.length === 0 && (
               <button
-                onClick={() => setSelectedIds(confirmed.map(c => c.id))}
-                className="px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-xs"
+                type="button"
+                onClick={() => {
+                  setDocTab('CONFIRMED');
+                  setSelectedIds(confirmed.map(c => c.id));
+                }}
+                className="w-full md:w-auto px-5 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-sm inline-flex items-center justify-center gap-2 transition"
               >
-                {t.selectAllConfirmedBtn} ({confirmed.length})
+                <CheckSquare className="w-4 h-4 text-emerald-200" />
+                <span>{t.selectAllConfirmedBtn} ({confirmed.length})</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Floating Settlement Bar */}
-        {selectedIds.length > 0 && (
-          <div className="bg-[#0D281E] text-white px-5 py-3.5 rounded-xl flex items-center justify-between shadow-lg">
-            <div className="text-sm">
-              <span className="font-bold text-emerald-400">{t.bulkSelected} {selectedIds.length} {t.itemsCount}</span> ·{' '}
-              <span className="font-bold text-lg">THB {selectedTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
-            <div className="flex gap-2">
-              <button onClick={() => setSelectedIds([])} className="px-3 py-1.5 rounded-lg bg-white/10 text-xs">{t.bulkClear}</button>
-              <button onClick={() => { setClaimTitle(''); setShowClaimModal(true); }} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">
-                <span>{t.createSettlement}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+        {/* Filter Tabs + Search Bar */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-2.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1">
+            {[
+              { id: 'ALL', label: C.tabAll, count: staffDocs.length },
+              { id: 'PENDING', label: C.tabPending, count: pending.length },
+              { id: 'CONFIRMED', label: C.tabConfirmed, count: confirmed.length },
+              { id: 'SUBMITTED', label: C.tabSubmitted, count: submitted.length }
+            ].map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setDocTab(tab.id)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 ${
+                  docTab === tab.id ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
+                  docTab === tab.id ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                }`}>
+                  {tab.count}
+                </span>
               </button>
-            </div>
+            ))}
           </div>
-        )}
 
+          <div className="relative min-w-[240px] flex-1 sm:flex-initial">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              type="search"
+              value={docSearch}
+              onChange={e => setDocSearch(e.target.value)}
+              placeholder={C.searchDocPlaceholder}
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 focus:outline-none text-xs"
+            />
+          </div>
+        </div>
+
+        {/* Documents DataTable (ทุกแถวคลิกเปิดดู/ตรวจบิลได้) */}
         <DataTable
-          data={staffDocs}
+          data={filteredDocs}
+          onRowClick={(d) => setEditingDoc({ ...d })}
           columns={[
             {
               header: '', nowrap: true,
+              render: d => {
+                const canSelect = d.status === 'Confirmed' && !d.settlementId;
+                return (
+                  <input
+                    type="checkbox"
+                    disabled={!canSelect}
+                    checked={selectedIds.includes(d.id)}
+                    onClick={e => e.stopPropagation()}
+                    onChange={e => setSelectedIds(e.target.checked ? [...selectedIds, d.id] : selectedIds.filter(x => x !== d.id))}
+                    className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 disabled:opacity-30 cursor-pointer"
+                  />
+                );
+              }
+            },
+            { header: t.colReceiptDate, nowrap: true, render: d => <span className="font-mono text-slate-600">{formatDateYMD(d.receiptDate) || '—'}</span> },
+            { header: t.colSupplier, render: d => <span className="font-bold text-slate-900">{d.supplier || '—'}</span> },
+            {
+              header: t.colDescription,
               render: d => (
-                <input
-                  type="checkbox"
-                  disabled={d.status !== 'Confirmed'}
-                  checked={selectedIds.includes(d.id)}
-                  onChange={e => setSelectedIds(e.target.checked ? [...selectedIds, d.id] : selectedIds.filter(x => x !== d.id))}
-                />
+                <div className="max-w-[280px] truncate text-slate-600" title={d.description || ''}>
+                  {d.description || '—'}
+                </div>
               )
             },
-            { header: t.colReceiptDate, nowrap: true, render: d => formatDateYMD(d.receiptDate) },
-            { header: t.colSupplier, render: d => <span className="font-bold">{d.supplier || '—'}</span> },
-            { header: t.colDescription, accessor: 'description' },
-            { header: t.colAmountThb, align: 'right', nowrap: true, render: d => <span className="font-bold">THB {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
+            {
+              header: t.colAmountThb, align: 'right', nowrap: true,
+              render: d => (
+                <span className="font-extrabold text-slate-900 tabular-nums">
+                  {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              )
+            },
             { header: t.colStatus, nowrap: true, render: d => <StatusBadge status={d.status} /> },
             {
               header: t.colNextStep, align: 'right', nowrap: true,
               render: d => (d.status === 'Pending' || d.status === 'Pending Review') ? (
-                <button onClick={() => setEditingDoc({ ...d })} className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-sm">
-                  2. {t.btnCheckConfirm} →
-                </button>
-              ) : d.status === 'Confirmed' ? (
                 <button
-                  onClick={() => { setSelectedIds([d.id]); setClaimTitle(''); setShowClaimModal(true); }}
-                  className="px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold text-xs"
+                  onClick={e => { e.stopPropagation(); setEditingDoc({ ...d }); }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs transition inline-flex items-center gap-1"
                 >
-                  {t.btnCreateClaimRow}
+                  <span>{t.btnCheckConfirm}</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              ) : (d.status === 'Confirmed' && !d.settlementId) ? (
+                <button
+                  onClick={e => { e.stopPropagation(); setSelectedIds([d.id]); setClaimTitle(''); setPreviewClaimDoc(null); setShowClaimModal(true); }}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold text-xs transition"
+                >
+                  {t.btnCreateClaimRow || 'เลือกเบิก'}
                 </button>
               ) : (
                 <span className="text-xs text-slate-400 font-mono">{d.settlementId || t.readyToClaim}</span>
@@ -311,6 +437,38 @@ export default function StaffModule() {
           ]}
         />
 
+        {/* Sticky Floating Settlement Bar */}
+        {selectedIds.length > 0 && (
+          <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl bg-slate-900 text-white px-5 py-3.5 rounded-2xl flex items-center justify-between gap-4 shadow-2xl border border-slate-700">
+            <div className="text-sm flex flex-wrap items-baseline gap-2">
+              <span className="font-bold text-emerald-400">{t.bulkSelected} {selectedIds.length} {t.itemsCount}</span>
+              <span className="text-slate-500">·</span>
+              <span className="font-black text-lg tabular-nums">
+                THB {selectedTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold inline-flex items-center gap-1 transition"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>{t.bulkClear}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setClaimTitle(''); setPreviewClaimDoc(null); setShowClaimModal(true); }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow-sm transition"
+              >
+                <span>{t.createSettlement}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Review & Confirm Receipt */}
         {editingDoc && (
           <Modal
             title={`${t.btnCheckConfirm} · ${editingDoc.id}`}
@@ -318,7 +476,6 @@ export default function StaffModule() {
             maxWidth="max-w-5xl"
           >
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5 max-h-[82vh] overflow-y-auto text-xs">
-              {/* Left: Original Receipt / Slip Preview (Base64 Proxy with 4 Hints) */}
               <div className="md:col-span-5 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden min-h-[440px] flex flex-col">
                 <div className="px-3 py-2 bg-slate-100 border-b flex items-center justify-between gap-2">
                   <span className="font-bold text-slate-700 truncate">{editingDoc.fileName || editingDoc.id}</span>
@@ -344,7 +501,6 @@ export default function StaffModule() {
                 />
               </div>
 
-              {/* Right: Full TD_Accounting_Document Fields */}
               <div className="md:col-span-7 space-y-3 flex flex-col justify-between">
                 <div className="space-y-3">
                   <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
@@ -352,7 +508,6 @@ export default function StaffModule() {
                     <StatusBadge status={editingDoc.status} />
                   </div>
 
-                  {/* Row 1: DocType & DocDate */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="font-bold text-slate-600">ประเภทเอกสาร (DocType) *</label>
@@ -379,7 +534,6 @@ export default function StaffModule() {
                     </div>
                   </div>
 
-                  {/* Row 2: PartnerName & TaxID */}
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     <div className="sm:col-span-7">
                       <label className="font-bold text-slate-600">{t.colSupplier} (PartnerName) *</label>
@@ -407,7 +561,6 @@ export default function StaffModule() {
                     </div>
                   </div>
 
-                  {/* Row 3: RefNo & PaymentType */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="font-bold text-slate-600">เลขที่ใบเสร็จ / ใบกำกับภาษี (RefNo)</label>
@@ -434,7 +587,6 @@ export default function StaffModule() {
                     </div>
                   </div>
 
-                  {/* Row 4: Amount, VAT, WHT */}
                   <div className="grid grid-cols-3 gap-3">
                     <div>
                       <label className="font-bold text-slate-600">ยอดเงินรวม ({editingDoc.currency || 'THB'}) *</label>
@@ -468,7 +620,6 @@ export default function StaffModule() {
                     </div>
                   </div>
 
-                  {/* Row 5: ExpenseCategory & ItemSummary */}
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     <div className="sm:col-span-5">
                       <label className="font-bold text-slate-600">หมวดหมู่ (ExpenseCategory)</label>
@@ -496,7 +647,6 @@ export default function StaffModule() {
                     </div>
                   </div>
 
-                  {/* Row 6: Reason */}
                   <div>
                     <label className="font-bold text-slate-600">เหตุผล / หมายเหตุการเบิก (Reason)</label>
                     <input
@@ -527,7 +677,7 @@ export default function StaffModule() {
                     className="px-5 py-2 rounded-xl bg-[#0F4C3A] hover:bg-[#14634C] text-white font-extrabold inline-flex items-center gap-1.5 shadow-sm"
                   >
                     <CheckCircle2 className="w-4 h-4 text-emerald-300" />
-                    <span>✓ {t.btnCheckConfirm}</span>
+                    <span>{t.btnCheckConfirm}</span>
                   </button>
                 </div>
               </div>
@@ -535,8 +685,13 @@ export default function StaffModule() {
           </Modal>
         )}
 
+        {/* Modal: Create Settlement Claim (พร้อมปุ่มกดดูสลิปแบบ Split-view) */}
         {showClaimModal && (
-          <Modal title={`${t.createSettlement} (${selectedDocs.length} ${t.itemsCount})`} onClose={() => setShowClaimModal(false)} maxWidth="max-w-2xl">
+          <Modal
+            title={`${t.createSettlement} (${selectedDocs.length} ${t.itemsCount})`}
+            onClose={() => { setShowClaimModal(false); setPreviewClaimDoc(null); }}
+            maxWidth={previewClaimDoc ? 'max-w-5xl' : 'max-w-2xl'}
+          >
             <div className="space-y-4 text-xs">
               <div className="p-3.5 bg-emerald-50/90 border border-emerald-200 rounded-xl flex items-center justify-between">
                 <div className="flex items-center gap-2 text-emerald-950 font-bold">
@@ -545,50 +700,120 @@ export default function StaffModule() {
                 </div>
                 <div className="text-right">
                   <div className="text-[10px] text-emerald-700 font-bold uppercase">{t.colTotalReimburse}</div>
-                  <div className="text-lg font-black text-[#0D3A29]">
+                  <div className="text-lg font-black text-[#0D3A29] tabular-nums">
                     THB {selectedTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                 </div>
               </div>
 
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">{C.claimTitleLabel}</label>
-                <input
-                  type="text"
-                  value={claimTitle}
-                  onChange={e => setClaimTitle(e.target.value)}
-                  placeholder={C.claimTitlePlaceholder}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-emerald-600 focus:outline-none text-xs"
-                />
-              </div>
+              <div className={`grid grid-cols-1 ${previewClaimDoc ? 'md:grid-cols-12 gap-4' : ''}`}>
+                <div className={`${previewClaimDoc ? 'md:col-span-6' : ''} space-y-3`}>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">{C.claimTitleLabel}</label>
+                    <input
+                      type="text"
+                      value={claimTitle}
+                      onChange={e => setClaimTitle(e.target.value)}
+                      placeholder={C.claimTitlePlaceholder}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-emerald-600 focus:outline-none text-xs"
+                    />
+                  </div>
 
-              <div className="space-y-1.5">
-                <div className="font-bold text-slate-600">{C.selectedListHeader} ({selectedDocs.length}):</div>
-                <div className="max-h-56 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/50">
-                  {selectedDocs.map((d, idx) => (
-                    <div key={d.id} className="p-2.5 bg-white flex items-center justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] font-bold">#{idx + 1}</span>
-                          <span className="font-bold text-slate-900 truncate">{d.supplier || '—'}</span>
-                          <span className="text-slate-400 shrink-0">({formatDateYMD(d.receiptDate)})</span>
-                        </div>
-                        {d.description && (
-                          <div className="text-[11px] text-slate-500 truncate mt-0.5 pl-6">{d.description}</div>
-                        )}
-                      </div>
-                      <span className="font-extrabold text-slate-900 shrink-0">
-                        THB {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </span>
+                  <div className="space-y-1.5">
+                    <div className="font-bold text-slate-600 flex items-center justify-between">
+                      <span>{C.selectedListHeader} ({selectedDocs.length}):</span>
+                      <span className="text-[10px] font-normal text-slate-400">กดรูปตาเพื่อดูสลิป</span>
                     </div>
-                  ))}
+                    <div className="max-h-64 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/50">
+                      {selectedDocs.map((d, idx) => {
+                        const isPreviewing = previewClaimDoc?.id === d.id;
+                        return (
+                          <div
+                            key={d.id}
+                            onClick={() => d.fileUrl && setPreviewClaimDoc(isPreviewing ? null : d)}
+                            className={`p-2.5 flex items-center justify-between gap-2 transition ${
+                              d.fileUrl ? 'cursor-pointer' : ''
+                            } ${isPreviewing ? 'bg-emerald-50 ring-1 ring-inset ring-emerald-500' : 'bg-white hover:bg-slate-50'}`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] font-bold">#{idx + 1}</span>
+                                <span className="font-bold text-slate-900 truncate">{d.supplier || '—'}</span>
+                                <span className="text-slate-400 shrink-0">({formatDateYMD(d.receiptDate)})</span>
+                              </div>
+                              {d.description && (
+                                <div className="text-[11px] text-slate-500 truncate mt-0.5 pl-6">{d.description}</div>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="font-extrabold text-slate-900 tabular-nums">
+                                THB {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </span>
+                              {d.fileUrl && (
+                                <button
+                                  type="button"
+                                  onClick={ev => {
+                                    ev.stopPropagation();
+                                    setPreviewClaimDoc(isPreviewing ? null : d);
+                                  }}
+                                  title="ดูรูปสลิป/ใบเสร็จ"
+                                  className={`p-1.5 rounded-lg border transition ${
+                                    isPreviewing
+                                      ? 'bg-[#0F4C3A] border-[#0F4C3A] text-white'
+                                      : 'border-slate-300 bg-white hover:bg-emerald-50 text-emerald-700'
+                                  }`}
+                                >
+                                  {isPreviewing ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
+
+                {previewClaimDoc && (
+                  <div className="md:col-span-6 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden min-h-[360px] flex flex-col">
+                    <div className="px-3 py-2 bg-slate-100 border-b flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-800 truncate">{previewClaimDoc.supplier || previewClaimDoc.id}</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <a
+                          href={previewClaimDoc.fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-emerald-700 font-bold hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>เปิดแท็บใหม่</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewClaimDoc(null)}
+                          className="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-600 hover:bg-slate-200 font-bold"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                    <DrivePreviewBox
+                      url={previewClaimDoc.fileUrl}
+                      label={previewClaimDoc.fileName || previewClaimDoc.id}
+                      date={previewClaimDoc.receiptDate}
+                      memo={previewClaimDoc.description || previewClaimDoc.supplier}
+                      typeDetail={previewClaimDoc.category || previewClaimDoc.docType}
+                      amount={previewClaimDoc.amountThb || previewClaimDoc.amount}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setShowClaimModal(false)}
+                  onClick={() => { setShowClaimModal(false); setPreviewClaimDoc(null); }}
                   className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold"
                 >
                   {C.cancelBtn}
@@ -599,6 +824,7 @@ export default function StaffModule() {
                     submitSettlement(selectedIds, claimTitle);
                     setSelectedIds([]);
                     setClaimTitle('');
+                    setPreviewClaimDoc(null);
                     setShowClaimModal(false);
                   }}
                   className="px-5 py-2 rounded-lg bg-[#0F4C3A] hover:bg-[#14634C] text-white font-bold shadow-sm"
@@ -613,7 +839,14 @@ export default function StaffModule() {
     );
   }
 
+  // ========================================================================
+  // 2. หน้า เบิกจ่าย (APPLY) / SETTLEMENTS
+  // ========================================================================
   if (activeMenu === 'my-settlements') {
+    const submittedList = settlements.filter(s => s.status === 'Submitted' || s.status === 'Pending');
+    const approvedList = settlements.filter(s => s.status === 'Approved');
+    const paidList = settlements.filter(s => s.status === 'Paid');
+
     const matchedSetDocs = viewingSet
       ? (viewingSet.items && viewingSet.items.length > 0
           ? viewingSet.items.map(item => {
@@ -626,8 +859,8 @@ export default function StaffModule() {
     const filteredSetDocs = matchedSetDocs.filter(d => {
       const q = setSearchQuery.trim().toLowerCase();
       if (!q) return true;
-      const hay = [d.id, d.supplier, d.description, d.receiptDate, d.fileName, String(d.amountThb || '')].join(' ').toLowerCase();
-      return hay.includes(q);
+      return [d.id, d.supplier, d.description, d.receiptDate, d.fileName, String(d.amountThb || '')]
+        .join(' ').toLowerCase().includes(q);
     });
 
     const closeSettlementModal = () => {
@@ -636,26 +869,84 @@ export default function StaffModule() {
       setPreviewingBillDoc(null);
     };
 
+    const sumTotal = (arr) => arr.reduce((s, x) => s + Number(x.totalAmount || 0), 0);
+
     return (
       <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="bg-white rounded-2xl border border-slate-200 px-5 py-4 shadow-sm flex items-center justify-between">
+            <div>
+              <div className="text-xs font-semibold text-slate-500">รออนุมัติ (Submitted)</div>
+              <div className="mt-1 flex items-baseline gap-2">
+                <span className="text-2xl font-black text-amber-600 tabular-nums">{submittedList.length}</span>
+                <span className="text-xs font-bold text-slate-600 tabular-nums">
+                  THB {sumTotal(submittedList).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600"><Clock className="w-5 h-5" /></div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 px-5 py-4 shadow-sm flex items-center justify-between">
+            <div>
+              <div className="text-xs font-semibold text-slate-500">อนุมัติแล้ว / รอโอน (Approved)</div>
+              <div className="mt-1 flex items-baseline gap-2">
+                <span className="text-2xl font-black text-sky-600 tabular-nums">{approvedList.length}</span>
+                <span className="text-xs font-bold text-slate-600 tabular-nums">
+                  THB {sumTotal(approvedList).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-sky-50 text-sky-600"><Banknote className="w-5 h-5" /></div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 px-5 py-4 shadow-sm flex items-center justify-between">
+            <div>
+              <div className="text-xs font-semibold text-slate-500">ชำระแล้ว (Paid)</div>
+              <div className="mt-1 flex items-baseline gap-2">
+                <span className="text-2xl font-black text-emerald-600 tabular-nums">{paidList.length}</span>
+                <span className="text-xs font-bold text-slate-600 tabular-nums">
+                  THB {sumTotal(paidList).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600"><CheckCircle2 className="w-5 h-5" /></div>
+          </div>
+        </div>
+
         <DataTable
           data={settlements}
           onRowClick={s => { setSetSearchQuery(''); setPreviewingBillDoc(null); setViewingSet(s); }}
           columns={[
-            { header: t.colSettlementNo, render: s => <span className="font-bold text-[#0D3A29]">{s.id}</span>, nowrap: true },
-            { header: t.colPeriod, accessor: 'expensePeriod', nowrap: true },
+            { header: t.colSettlementNo, render: s => <span className="font-bold text-[#0D3A29] font-mono">{s.id}</span>, nowrap: true },
+            {
+              header: t.colPeriod,
+              nowrap: true,
+              render: s => (
+                <span className="text-slate-700 font-medium">
+                  {s.expensePeriod || s.title || (s.submittedOn ? formatDateYMD(s.submittedOn).slice(0, 7) : '—')}
+                </span>
+              )
+            },
             { header: t.colSubmittedOn, nowrap: true, render: s => formatDateYMD(s.submittedOn) },
             {
               header: t.colReceiptCount,
               align: 'center',
               nowrap: true,
               render: s => (
-                <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800 font-bold text-xs">
+                <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800 font-bold text-xs tabular-nums">
                   {(s.receiptIds || []).length} {t.itemsCount || 'รายการ'}
                 </span>
               )
             },
-            { header: t.colTotalReimburse, align: 'right', nowrap: true, render: s => <span className="font-bold">THB {Number(s.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
+            {
+              header: t.colTotalReimburse, align: 'right', nowrap: true,
+              render: s => (
+                <span className="font-bold tabular-nums">
+                  THB {Number(s.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              )
+            },
             { header: t.colStatus, nowrap: true, render: s => <StatusBadge status={s.status} /> },
             {
               header: t.colActions,
@@ -695,6 +986,7 @@ export default function StaffModule() {
             }
           ]}
         />
+
         {viewingSet && (
           <Modal
             title={`${viewingSet.id} (${matchedSetDocs.length} ${t.itemsCount || 'ใบเสร็จ'})`}
@@ -742,7 +1034,7 @@ export default function StaffModule() {
                   <StatusBadge status={viewingSet.status} />
                   <div className="text-right">
                     <div className="text-[10px] text-slate-500 uppercase font-bold">{t.colTotalReimburse}</div>
-                    <div className="text-base font-black text-[#0D3A29]">
+                    <div className="text-base font-black text-[#0D3A29] tabular-nums">
                       THB {Number(viewingSet.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                   </div>
@@ -750,7 +1042,6 @@ export default function StaffModule() {
               </div>
 
               <div className={`grid grid-cols-1 ${previewingBillDoc ? 'md:grid-cols-12 gap-4' : ''}`}>
-                {/* Receipt List Column */}
                 <div className={`${previewingBillDoc ? 'md:col-span-6' : ''} space-y-2.5`}>
                   {matchedSetDocs.length > 5 && (
                     <div className="relative">
@@ -799,7 +1090,7 @@ export default function StaffModule() {
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
-                              <span className="font-extrabold text-slate-900">
+                              <span className="font-extrabold text-slate-900 tabular-nums">
                                 THB {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </span>
                               {d.fileUrl && (
@@ -827,7 +1118,6 @@ export default function StaffModule() {
                   </div>
                 </div>
 
-                {/* Inline Image / PDF Preview Column (Base64 Proxy with 4 Hints) */}
                 {previewingBillDoc && (
                   <div className="md:col-span-6 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden min-h-[420px] flex flex-col">
                     <div className="px-3 py-2 bg-slate-100 border-b flex items-center justify-between gap-2">
@@ -885,13 +1175,13 @@ export default function StaffModule() {
     );
   }
 
+  // ========================================================================
+  // 3. หน้า เงินสดย่อย (PETTY CASH SALE / BUYING)
+  // ========================================================================
   if (activeMenu === 'my-petty-cash-sale' || activeMenu === 'my-petty-cash-buying') {
     const isBuying = activeMenu === 'my-petty-cash-buying';
     const rawList = isBuying ? (buyingPettyCash || []) : (salesPettyCash || []);
     const targetDept = isBuying ? 'BUYING' : 'SALE';
-    const titleLabel = isBuying
-      ? (t.myPettyCashBuying || 'เงินสดย่อย (Buying)')
-      : (t.myPettyCashSale || 'เงินสดย่อย (Sale)');
 
     const sortedList = [...rawList].sort((a, b) => {
       const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
@@ -942,20 +1232,6 @@ export default function StaffModule() {
       }
       return ym;
     };
-
-    const quickTypes = isBuying
-      ? [
-          { label: '📦 ค่าส่ง Flash / ขนส่ง', val: 'Flash - Delivery fee' },
-          { label: '🚕 ค่าเดินทาง', val: 'Transportation fee' },
-          { label: '🛒 อุปกรณ์แพ็ค / ออฟฟิศ', val: 'Office supplies' },
-          { label: '📝 อื่นๆ', val: 'Other' }
-        ]
-      : [
-          { label: '📦 ค่าส่ง Flash / ขนส่ง', val: 'Flash - Delivery fee' },
-          { label: '🚕 ค่าเดินทางพบลูกค้า', val: 'Transportation fee' },
-          { label: '☕ ค่ารับรอง / เครื่องดื่ม', val: 'Entertainment / Meal' },
-          { label: '📝 อื่นๆ', val: 'Other' }
-        ];
 
     const openPcModal = (mode, presetType = '') => {
       setEditingPcRow(null);
@@ -1032,24 +1308,20 @@ export default function StaffModule() {
         <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm flex flex-wrap xl:flex-nowrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 shrink-0">
             <div className="px-3 py-1.5 rounded-xl bg-[#F6FCF8] border border-[#0D3A29]">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10.5px] font-bold text-slate-700 whitespace-nowrap">
-                  {lang === 'EN' ? '💰 Current Cash on Hand' : lang === 'JP' ? '💰 現在の残高' : '💰 ยอดคงเหลือในมือ'}
-                </span>
-              </div>
-              <div className="text-base font-black text-[#0D3A29] leading-tight">
+              <span className="text-[10.5px] font-bold text-slate-700 whitespace-nowrap block">
+                {lang === 'EN' ? '💰 Current Cash on Hand' : lang === 'JP' ? '💰 現在の残高' : '💰 ยอดคงเหลือในมือ'}
+              </span>
+              <div className="text-base font-black text-[#0D3A29] leading-tight tabular-nums">
                 ฿ {latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             </div>
 
             <div className="px-3 py-1.5 rounded-xl bg-[#FFFDF8] border border-amber-300">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10.5px] font-bold text-amber-900 whitespace-nowrap">
-                  {lang === 'EN' ? '📤 Outflow' : lang === 'JP' ? '📤 出金合計' : '📤 จ่ายออกไป'} ({formatPeriodLabel(activePeriod)})
-                </span>
-              </div>
+              <span className="text-[10.5px] font-bold text-amber-900 whitespace-nowrap block">
+                {lang === 'EN' ? '📤 Outflow' : lang === 'JP' ? '📤 出金合計' : '📤 จ่ายออกไป'} ({formatPeriodLabel(activePeriod)})
+              </span>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-base font-black text-amber-700 leading-tight whitespace-nowrap">
+                <span className="text-base font-black text-amber-700 leading-tight whitespace-nowrap tabular-nums">
                   - ฿ {periodOutTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
                 <span className="text-[10px] font-semibold text-amber-800/80 whitespace-nowrap">
@@ -1139,13 +1411,13 @@ export default function StaffModule() {
                         {item.memo && <span className="text-slate-700 font-medium">{item.memo}</span>}
                       </div>
                     </td>
-                    <td className="py-2.5 px-3 text-right font-bold text-rose-600 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right font-bold text-rose-600 whitespace-nowrap tabular-nums">
                       {item.outAmount > 0 ? `- ฿${item.outAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-bold text-emerald-700 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right font-bold text-emerald-700 whitespace-nowrap tabular-nums">
                       {item.inAmount > 0 ? `+ ฿${item.inAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-extrabold text-slate-900 whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right font-extrabold text-slate-900 whitespace-nowrap tabular-nums">
                       ฿{Number(item.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td className="py-2.5 px-3 text-center whitespace-nowrap">
@@ -1179,8 +1451,8 @@ export default function StaffModule() {
             <Modal
               title={
                 editingPcRow
-                  ? `✏️ แก้ไขรายการ #${editingPcRow.seqNo || editingPcRow.id} (${targetDept})`
-                  : (pcEntryType === 'IN' ? `📥 รับเงินสดย่อยเข้า (${targetDept})` : `📤 จดจ่ายเงินสดย่อย (${targetDept})`)
+                  ? `แก้ไขรายการ #${editingPcRow.seqNo || editingPcRow.id} (${targetDept})`
+                  : (pcEntryType === 'IN' ? `รับเงินสดย่อยเข้า (${targetDept})` : `จดจ่ายเงินสดย่อย (${targetDept})`)
               }
               onClose={() => { setEditingPcRow(null); setPcModalOpen(false); }}
               maxWidth={editingPcRow ? 'max-w-5xl' : 'max-w-xl'}
@@ -1278,13 +1550,8 @@ export default function StaffModule() {
                         <option value="Get money">Get money</option>
                         <option value="Other">Other</option>
                         {pcForm.typeDetail && ![
-                          'Flash - Delivery fee',
-                          'Rider - Delivery fee',
-                          'Transportation fee',
-                          'Office supplies',
-                          'Entertainment / Meal',
-                          'Get money',
-                          'Other'
+                          'Flash - Delivery fee', 'Rider - Delivery fee', 'Transportation fee',
+                          'Office supplies', 'Entertainment / Meal', 'Get money', 'Other'
                         ].includes(pcForm.typeDetail) && (
                           <option value={pcForm.typeDetail}>{pcForm.typeDetail}</option>
                         )}
@@ -1315,7 +1582,7 @@ export default function StaffModule() {
 
                     <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
                       <span className="text-slate-600 font-bold">ยอดคงเหลือหลังบันทึก (Total):</span>
-                      <div className="text-right">
+                      <div className="text-right tabular-nums">
                         <span className="text-xs text-slate-400 mr-2">฿{latestBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })} ➔</span>
                         <span className={`text-base font-black ${previewBalance < 0 ? 'text-rose-600' : 'text-[#0D3A29]'}`}>
                           ฿{previewBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -1372,7 +1639,7 @@ export default function StaffModule() {
           { header: t.colReceiptDate, nowrap: true, render: d => formatDateYMD(d.receiptDate) },
           { header: t.colSupplier, accessor: 'supplier' },
           { header: t.colDescription, accessor: 'description' },
-          { header: t.colAmountThb, align: 'right', nowrap: true, render: d => <span className="font-bold">THB {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
+          { header: t.colAmountThb, align: 'right', nowrap: true, render: d => <span className="font-bold tabular-nums">THB {Number(d.amountThb || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
           { header: t.colStatus, nowrap: true, render: d => <StatusBadge status={d.status} /> }
         ]}
       />
