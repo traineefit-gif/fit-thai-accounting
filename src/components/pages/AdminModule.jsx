@@ -683,6 +683,8 @@ export default function AdminModule() {
   const [returnReason, setReturnReason] = useState('');
   const [selectedSetDocIdx, setSelectedSetDocIdx] = useState(0);
   const [settlementDocSearch, setSettlementDocSearch] = useState('');
+  const [setSearch, setSetSearch] = useState('');
+  const [setStatusFilter, setSetStatusFilter] = useState('ALL');
 
   const [companyTab, setCompanyTab] = useState('EXPENSES');
   const [bucketFilter, setBucketFilter] = useState('ALL');
@@ -1750,28 +1752,212 @@ export default function AdminModule() {
 
   // 2. ADMIN SETTLEMENTS
   if (activeMenu === 'settlements') {
+    const isApprovedStatus = (st) => String(st || '').toLowerCase().includes('approved');
+    const isPaidStatus = (st) => String(st || '').toLowerCase() === 'paid';
+    const isSubmittedStatus = (st) => String(st || '').toLowerCase() === 'submitted';
+
+    const submittedList = settlements.filter(s => isSubmittedStatus(s.status));
+    const approvedList = settlements.filter(s => isApprovedStatus(s.status));
+    const paidList = settlements.filter(s => isPaidStatus(s.status));
+
+    const sumSet = (arr) => arr.reduce((sum, x) => sum + Number(x.totalAmount || 0), 0);
+
+    const summaryCards = [
+      {
+        key: 'ALL',
+        label: lang === 'EN' ? 'All Claims' : lang === 'JP' ? '全申請' : 'ใบเบิกทั้งหมด',
+        amount: `THB ${sumSet(settlements).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        subText: `${settlements.length} ${L.unitItems}`,
+        amountClass: 'text-[#0D3A29]',
+        iconBg: 'bg-[#0D3A29] text-white',
+        Icon: Wallet
+      },
+      {
+        key: 'SUBMITTED',
+        label: lang === 'EN' ? 'Submitted' : lang === 'JP' ? '承認待ち' : 'รออนุมัติ',
+        amount: `THB ${sumSet(submittedList).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        subText: `Submitted (${submittedList.length})`,
+        amountClass: 'text-amber-700',
+        iconBg: 'bg-amber-100 text-amber-800',
+        Icon: Inbox
+      },
+      {
+        key: 'APPROVED',
+        label: lang === 'EN' ? 'Waiting Payment' : lang === 'JP' ? '振込待ち' : 'รอโอนเงิน',
+        amount: `THB ${sumSet(approvedList).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        subText: `Approved (${approvedList.length})`,
+        amountClass: 'text-sky-700',
+        iconBg: 'bg-sky-100 text-sky-800',
+        Icon: CreditCard
+      },
+      {
+        key: 'PAID',
+        label: lang === 'EN' ? 'Paid' : lang === 'JP' ? '支払済' : 'โอนเงินแล้ว',
+        amount: `THB ${sumSet(paidList).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+        subText: `Paid (${paidList.length})`,
+        amountClass: 'text-emerald-700',
+        iconBg: 'bg-emerald-100 text-emerald-800',
+        Icon: CheckCircle2
+      }
+    ];
+
+    const filteredSettlements = settlements.filter(s => {
+      if (setStatusFilter === 'SUBMITTED' && !isSubmittedStatus(s.status)) return false;
+      if (setStatusFilter === 'APPROVED' && !isApprovedStatus(s.status)) return false;
+      if (setStatusFilter === 'PAID' && !isPaidStatus(s.status)) return false;
+      const q = setSearch.trim().toLowerCase();
+      if (q) {
+        const hay = [s.id, s.staff, s.submittedOn, s.status].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
     return (
-      <div className="space-y-4">
+      <div className="space-y-3.5">
+        {/* Compact Summary Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {summaryCards.map((card) => {
+            const active = setStatusFilter === card.key;
+            return (
+              <button
+                key={card.key}
+                type="button"
+                onClick={() => setSetStatusFilter(active && card.key !== 'ALL' ? 'ALL' : card.key)}
+                className={`text-left rounded-xl bg-white px-3.5 py-2.5 border transition-all flex items-center justify-between gap-2 ${
+                  active
+                    ? 'border-[#0D3A29] ring-1 ring-[#0D3A29] shadow-sm'
+                    : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-slate-500 truncate">{card.label}</div>
+                  <div className={`text-lg font-bold leading-tight mt-0.5 truncate ${card.amountClass}`}>{card.amount}</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">{card.subText}</div>
+                </div>
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${card.iconBg}`}>
+                  <card.Icon className="w-4 h-4" />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Filter & Search Toolbar */}
+        <div className="bg-white border border-slate-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { key: 'ALL', label: `All (${settlements.length})` },
+              { key: 'SUBMITTED', label: `Submitted (${submittedList.length})` },
+              { key: 'APPROVED', label: `Approved (${approvedList.length})` },
+              { key: 'PAID', label: `Paid (${paidList.length})` }
+            ].map(pill => (
+              <button
+                key={pill.key}
+                type="button"
+                onClick={() => setSetStatusFilter(pill.key)}
+                className={`px-3 py-1 rounded-lg font-bold transition ${
+                  setStatusFilter === pill.key
+                    ? 'bg-[#0D3A29] text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
+
+          <input
+            type="search"
+            placeholder="🔍 ค้นหาเลข SET-..., ชื่อพนักงาน..."
+            value={setSearch}
+            onChange={e => setSetSearch(e.target.value)}
+            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#0D3A29] focus:outline-none min-w-[220px]"
+          />
+        </div>
+
         <DataTable
-          data={settlements}
+          data={filteredSettlements}
           columns={[
-            { header: t.colSettlementNo, render: s => <span className="font-bold">{s.id}</span>, nowrap: true },
-            { header: t.staffSection, accessor: 'staff', nowrap: true },
+            {
+              header: t.colSettlementNo,
+              nowrap: true,
+              render: s => (
+                <div>
+                  <div className="font-bold text-[#0D3A29] font-mono">{s.id}</div>
+                  <div className="text-[10.5px] text-slate-400">
+                    {(s.receiptIds || []).length} {lang === 'EN' ? 'receipts' : lang === 'JP' ? '件' : 'ใบเสร็จ'}
+                  </div>
+                </div>
+              )
+            },
+            {
+              header: lang === 'EN' ? 'APPLICANT / STAFF' : lang === 'JP' ? '申請者' : 'ผู้ขอเบิก / พนักงาน',
+              nowrap: true,
+              render: s => {
+                const name = String(s.staff || '—');
+                const initial = name.replace(/[^a-zA-Zก-๙]/g, '').slice(0, 2).toUpperCase() || 'ST';
+                return (
+                  <div className="flex items-center gap-2">
+                    <span className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-900 font-extrabold text-[10px] flex items-center justify-center shrink-0">
+                      {initial}
+                    </span>
+                    <span className="font-semibold text-slate-800">{name}</span>
+                  </div>
+                );
+              }
+            },
             { header: t.colSubmittedOn, nowrap: true, render: s => formatDateYMD(s.submittedOn) },
-            { header: t.colTotalReimburse, align: 'right', nowrap: true, render: s => <span className="font-bold">THB {Number(s.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> },
+            {
+              header: t.colTotalReimburse,
+              align: 'right',
+              nowrap: true,
+              render: s => (
+                <span className="font-extrabold text-slate-900">
+                  THB {Number(s.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              )
+            },
             { header: t.colStatus, nowrap: true, render: s => <StatusBadge status={s.status} /> },
             {
-              header: t.colActions, align: 'right', nowrap: true,
-              render: s => s.status === 'Submitted' ? (
-                <button onClick={() => { setViewingSet(s); setSelectedSetDocIdx(0); setSettlementDocSearch(''); }} className="px-3.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold">
-                  {t.approve} →
-                </button>
-              ) : (
-                <button onClick={() => { setViewingSet(s); setSelectedSetDocIdx(0); setSettlementDocSearch(''); }} className="px-3 py-1 rounded-lg border text-xs font-semibold">{t.btnView}</button>
+              header: t.colActions,
+              align: 'right',
+              nowrap: true,
+              render: s => (
+                <div className="flex justify-end gap-1.5">
+                  {s.paymentSlipUrl && (
+                    <a
+                      href={s.paymentSlipUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={ev => ev.stopPropagation()}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1"
+                    >
+                      <span>{lang === 'EN' ? 'Slip' : 'สลิป'}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                  {isSubmittedStatus(s.status) ? (
+                    <button
+                      onClick={() => { setViewingSet(s); setSelectedSetDocIdx(0); setSettlementDocSearch(''); }}
+                      className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold"
+                    >
+                      {t.approve} →
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => { setViewingSet(s); setSelectedSetDocIdx(0); setSettlementDocSearch(''); }}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold"
+                    >
+                      {t.btnView}
+                    </button>
+                  )}
+                </div>
               )
             }
           ]}
         />
+
         {viewingSet && (() => {
           const allSetDocs = documents.filter(d => (viewingSet.receiptIds || []).includes(d.id));
           const qSet = settlementDocSearch.trim().toLowerCase();
@@ -1791,7 +1977,11 @@ export default function AdminModule() {
                   <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-2 shrink-0">
                     <div className="min-w-0">
                       <div className="font-extrabold text-slate-900 truncate">{viewingSet.staff}</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">{allSetDocs.length} รายการ · <StatusBadge status={viewingSet.status} /></div>
+                      <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                        <span>{allSetDocs.length} รายการ</span>
+                        <span>·</span>
+                        <StatusBadge status={viewingSet.status} />
+                      </div>
                     </div>
                     <div className="text-right shrink-0">
                       <div className="text-[10px] text-slate-500">ยอดเบิกรวม</div>
@@ -1800,6 +1990,18 @@ export default function AdminModule() {
                       </div>
                     </div>
                   </div>
+
+                  {viewingSet.paymentSlipUrl && (
+                    <a
+                      href={viewingSet.paymentSlipUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 font-bold flex items-center justify-between shrink-0"
+                    >
+                      <span>✓ สลิปโอนเงินคืน ({viewingSet.paidDate ? formatDateYMD(viewingSet.paidDate) : 'Paid'})</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
 
                   <input
                     type="search"
