@@ -10,10 +10,10 @@ import Layout from './components/layout/Layout';
 import StaffModule from './components/pages/StaffModule';
 import AdminModule from './components/pages/AdminModule';
 
-// ใส่ Google Client ID ที่ได้จาก Google Cloud Console (อันเดียวกับ AssetFIT ได้เลย)
+// Google Client ID จริงจากโปรเจกต์ AssetFIT
 const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
-  'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+  '1038961665195-pnpoavrukr487u716bdb3uq28ircmcao.apps.googleusercontent.com';
 
 function decodeJwtPayload(token) {
   try {
