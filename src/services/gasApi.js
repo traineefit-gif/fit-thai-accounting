@@ -1,13 +1,22 @@
 ﻿export const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxeRmvoPx8Ys-6IYh4bm4YYXEDc5i6nqiCSOTOCGODLbpDVW0c7iMW1wz4tLfLR94Ki/exec';
-const DEFAULT_API_USER = 'trainee_fit@fitthai.net';
+
+function getStoredUserEmail() {
+  try {
+    return String(localStorage.getItem('fit_user_email') || '').trim().toLowerCase();
+  } catch (e) {
+    return '';
+  }
+}
 
 export async function callGAS(action, payload = null, method = null) {
   const effectiveMethod = method || (payload ? 'POST' : 'GET');
+  const currentUserEmail = getStoredUserEmail();
+
   try {
     if (effectiveMethod === 'GET') {
       const params = new URLSearchParams({
         action,
-        userEmail: DEFAULT_API_USER,
+        userEmail: currentUserEmail,
         ...(payload || {})
       }).toString();
       const response = await fetch(`${GAS_API_URL}?${params}`);
@@ -22,7 +31,7 @@ export async function callGAS(action, payload = null, method = null) {
       return res.data !== undefined ? res.data : res;
     } else {
       const bodyPayload = {
-        userEmail: DEFAULT_API_USER,
+        userEmail: currentUserEmail,
         ...(payload || {})
       };
       const response = await fetch(`${GAS_API_URL}?action=${action}`, {
