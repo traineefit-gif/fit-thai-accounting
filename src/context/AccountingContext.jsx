@@ -1,5 +1,5 @@
 // ============================================================================
-// CENTRALIZED STATE & BUSINESS LOGIC (Auto-Sync + Real File Upload + Email Auth)
+// CENTRALIZED STATE & BUSINESS LOGIC (Auto-Sync + Real File Upload + Full Fields + Auth Gate)
 // ตำแหน่งไฟล์ในโปรเจกต์: src/context/AccountingContext.jsx
 // ============================================================================
 
@@ -16,6 +16,14 @@ const AccountingContext = createContext();
 const CACHE_KEY = 'fit_thai_acc_bootstrap_v3';
 const USER_EMAIL_KEY = 'fit_user_email';
 
+function readStoredEmail() {
+  try {
+    return String(localStorage.getItem(USER_EMAIL_KEY) || '').trim().toLowerCase();
+  } catch (e) {
+    return '';
+  }
+}
+
 function readCachedBootstrap() {
   try {
     localStorage.removeItem('fit_thai_acc_bootstrap_v1');
@@ -23,14 +31,6 @@ function readCachedBootstrap() {
     return raw ? JSON.parse(raw) : null;
   } catch (e) {
     return null;
-  }
-}
-
-function readStoredEmail() {
-  try {
-    return String(localStorage.getItem(USER_EMAIL_KEY) || '').trim().toLowerCase();
-  } catch (e) {
-    return '';
   }
 }
 
@@ -42,10 +42,10 @@ export function AccountingProvider({ children }) {
 
   const [lang, setLang] = useState('TH');
   const [role, setRole] = useState('admin');
-  const [previewRole, setPreviewRole] = useState('admin'); // 'admin' | 'staff-sale' | 'staff-buying' | 'staff-general'
+  const [previewRole, setPreviewRole] = useState('admin');
   const [activeMenu, setActiveMenu] = useState('company-expenses');
   const [toast, setToast] = useState(null);
-  const [loading, setLoading] = useState(!cached);
+  const [loading, setLoading] = useState(false);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
 
   const [documents, setDocuments] = useState(cached?.documents || []);
@@ -73,7 +73,6 @@ export function AccountingProvider({ children }) {
     setTimeout(() => setToast(null), 4000);
   }, []);
 
-  // --- โหลดข้อมูลจริงจาก Google Apps Script อัตโนมัติ (เช็กอีเมลก่อนยิง API) ---
   const refreshAllData = useCallback(async (silent = false, emailOverride = null) => {
     const activeEmail = String(emailOverride ?? readStoredEmail()).trim().toLowerCase();
     if (!activeEmail) {
@@ -132,7 +131,6 @@ export function AccountingProvider({ children }) {
     }
   }, [notify]);
 
-  // --- เข้าสู่ระบบด้วยอีเมล ---
   const loginWithEmail = useCallback(async (email) => {
     const cleaned = String(email || '').trim().toLowerCase();
     if (!cleaned) {
@@ -151,7 +149,6 @@ export function AccountingProvider({ children }) {
     return ok;
   }, [refreshAllData, notify]);
 
-  // --- ออกจากระบบ ---
   const logout = useCallback(() => {
     try {
       localStorage.removeItem(USER_EMAIL_KEY);
@@ -173,7 +170,7 @@ export function AccountingProvider({ children }) {
     }
   }, []);
 
-  // --- Role Preview Mode (เฉพาะ Admin / Owner เท่านั้น) ---
+  // --- Role Preview Mode ---
   const changePreviewRole = (nextMode) => {
     setPreviewRole(nextMode);
     if (nextMode === 'admin') {
@@ -199,7 +196,6 @@ export function AccountingProvider({ children }) {
     changePreviewRole(previewRole === 'admin' ? 'staff-general' : 'admin');
   };
 
-  // --- AI Re-extract Document / Slip ---
   const reExtractSlip = async (doc) => {
     if (!doc?.fy || !doc?.row) {
       notify('ไม่พบตำแหน่งแถวเอกสารใน Google Sheets (fy/row)', 'error');
@@ -229,7 +225,6 @@ export function AccountingProvider({ children }) {
     }
   };
 
-  // --- 1-Click Quick Expense & Paid จากหน้า Document Detail ---
   const createPaidExpenseFromDoc = async (doc, formData) => {
     const payload = {
       fy: doc.fy,
@@ -296,7 +291,6 @@ export function AccountingProvider({ children }) {
     return res;
   };
 
-  // --- 1-Click Quick Expense & Paid จากหน้า Payments ---
   const createPaidExpenseFromPendingSlip = async (slip, formData) => {
     const payload = {
       evidenceKey: slip.evidenceKey || slip.id,
@@ -323,7 +317,6 @@ export function AccountingProvider({ children }) {
     return res;
   };
 
-  // --- Business Logic: Petty Cash (Admin / Sale / Buying) ---
   const savePettyCashEntry = async (entryData) => {
     const res = await callGAS('savePettyCashEntry', entryData);
     if (res?.ok) {
@@ -358,7 +351,6 @@ export function AccountingProvider({ children }) {
     return res;
   };
 
-  // --- Business Logic: Staff (อัปโหลดไฟล์จริง + บันทึกข้อมูลครบตาม TD_Accounting_Document) ---
   const uploadStaffReceipt = async (fileList) => {
     const files = Array.from(fileList || []);
     if (!files.length) return;
@@ -465,7 +457,6 @@ export function AccountingProvider({ children }) {
     }
   };
 
-  // --- Business Logic: Admin ---
   const approveSettlement = async (settlement) => {
     const todayStr = new Date().toISOString().slice(0, 10);
     const expId = `EXP-${todayStr.replace(/-/g, '')}-${String(expenses.length + 1).padStart(3, '0')}`;
@@ -566,7 +557,6 @@ export function AccountingProvider({ children }) {
     }
   };
 
-  // --- จับคู่เอกสารเข้ากับค่าใช้จ่ายบริษัท ---
   const linkDocToExpense = async (doc, targetExpense) => {
     const docTypeUpper = String(doc.docType || 'DOC').toUpperCase();
     const isSlip = docTypeUpper === 'SLIP' || docTypeUpper === 'PAYMENTSLIP';
