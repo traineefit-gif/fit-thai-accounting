@@ -1,5 +1,5 @@
 // ============================================================================
-// CENTRALIZED STATE & BUSINESS LOGIC (Auto-Sync + Real File Upload + Full Fields)
+// CENTRALIZED STATE & BUSINESS LOGIC (Auto-Sync + Real File Upload + Email Auth)
 // ตำแหน่งไฟล์ในโปรเจกต์: src/context/AccountingContext.jsx
 // ============================================================================
 
@@ -14,6 +14,7 @@ import { LABELS } from '../translations';
 
 const AccountingContext = createContext();
 const CACHE_KEY = 'fit_thai_acc_bootstrap_v3';
+const USER_EMAIL_KEY = 'fit_user_email';
 
 function readCachedBootstrap() {
   try {
@@ -25,8 +26,19 @@ function readCachedBootstrap() {
   }
 }
 
+function readStoredEmail() {
+  try {
+    return String(localStorage.getItem(USER_EMAIL_KEY) || '').trim().toLowerCase();
+  } catch (e) {
+    return '';
+  }
+}
+
 export function AccountingProvider({ children }) {
   const cached = readCachedBootstrap();
+
+  const [userEmail, setUserEmail] = useState(() => readStoredEmail());
+  const [authError, setAuthError] = useState('');
 
   const [lang, setLang] = useState('TH');
   const [role, setRole] = useState('admin');
@@ -61,11 +73,18 @@ export function AccountingProvider({ children }) {
     setTimeout(() => setToast(null), 4000);
   }, []);
 
-  // --- โหลดข้อมูลจริงจาก Google Apps Script อัตโนมัติ ---
-  const refreshAllData = useCallback(async (silent = false) => {
+  // --- โหลดข้อมูลจริงจาก Google Apps Script อัตโนมัติ (เช็กอีเมลก่อนยิง API) ---
+  const refreshAllData = useCallback(async (silent = false, emailOverride = null) => {
+    const activeEmail = String(emailOverride ?? readStoredEmail()).trim().toLowerCase();
+    if (!activeEmail) {
+      setLoading(false);
+      return false;
+    }
+
     if (!silent) setLoading(true);
+    setAuthError('');
     try {
-      const data = await callGAS('getReactBootstrapData', null, 'GET');
+      const data = await callGAS('getReactBootstrapData', { userEmail: activeEmail }, 'GET');
       if (data) {
         if (Array.isArray(data.documents)) setDocuments(data.documents);
         if (Array.isArray(data.expenses)) setExpenses(data.expenses);
@@ -94,17 +113,65 @@ export function AccountingProvider({ children }) {
           }));
         } catch (e) {}
       }
+      return true;
     } catch (err) {
       console.error('Failed to load GAS data:', err.message);
-      notify(`โหลดข้อมูลไม่สำเร็จ: ${err.message}`, 'error');
+      if (String(err.message || '').toUpperCase().includes('UNAUTHORIZED')) {
+        try {
+          localStorage.removeItem(USER_EMAIL_KEY);
+          localStorage.removeItem(CACHE_KEY);
+        } catch (e) {}
+        setUserEmail('');
+        setAuthError(err.message);
+      } else {
+        notify(`โหลดข้อมูลไม่สำเร็จ: ${err.message}`, 'error');
+      }
+      return false;
     } finally {
       setLoading(false);
     }
   }, [notify]);
 
+  // --- เข้าสู่ระบบด้วยอีเมล ---
+  const loginWithEmail = useCallback(async (email) => {
+    const cleaned = String(email || '').trim().toLowerCase();
+    if (!cleaned) {
+      setAuthError('กรุณากรอกอีเมลเพื่อเข้าสู่ระบบ');
+      return false;
+    }
+    try {
+      localStorage.setItem(USER_EMAIL_KEY, cleaned);
+    } catch (e) {}
+    const ok = await refreshAllData(false, cleaned);
+    if (ok) {
+      setUserEmail(cleaned);
+      setAuthError('');
+      notify(`เข้าสู่ระบบสำเร็จ: ${cleaned}`);
+    }
+    return ok;
+  }, [refreshAllData, notify]);
+
+  // --- ออกจากระบบ ---
+  const logout = useCallback(() => {
+    try {
+      localStorage.removeItem(USER_EMAIL_KEY);
+      localStorage.removeItem(CACHE_KEY);
+    } catch (e) {}
+    setUserEmail('');
+    setAuthError('');
+    setDocuments([]);
+    setExpenses([]);
+    setSettlements([]);
+    setSlips([]);
+  }, []);
+
   useEffect(() => {
-    refreshAllData(Boolean(cached));
-  }, [refreshAllData]);
+    if (userEmail) {
+      refreshAllData(Boolean(cached), userEmail);
+    } else {
+      setLoading(false);
+    }
+  }, []);
 
   // --- Role Preview Mode (เฉพาะ Admin / Owner เท่านั้น) ---
   const changePreviewRole = (nextMode) => {
@@ -549,6 +616,7 @@ export function AccountingProvider({ children }) {
 
   return (
     <AccountingContext.Provider value={{
+      userEmail, authError, loginWithEmail, logout,
       lang, setLang, role, setRole, previewRole, changePreviewRole, switchRole, activeMenu, setActiveMenu, toast, notify, t, loading, uploadingReceipt,
       userProfile, documents, setDocuments, settlements, expenses, setExpenses, slips, setSlips, suppliers, templates,
       pettyCash, setPettyCash, salesPettyCash, buyingPettyCash,
