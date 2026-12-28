@@ -988,6 +988,9 @@ export default function AdminModule() {
     if (exactSlip) {
       setPaySlipMode('drive');
       setSelectedDriveDocId(exactSlip.id);
+      if (exactSlip.receiptDate) {
+        setPayDateInput(String(exactSlip.receiptDate).replace(/\//g, '-').slice(0, 10));
+      }
     } else if (driveSlipDocs.length > 0) {
       setPaySlipMode('drive');
       setSelectedDriveDocId(driveSlipDocs[0].id);
@@ -3481,19 +3484,46 @@ export default function AdminModule() {
                           </select>
 
                           {selectedDriveDoc && (
-                            <div className="p-3 rounded-xl bg-white border border-emerald-200 space-y-1.5">
-                              <div className="flex items-center justify-between">
-                                <span className="font-bold text-slate-900 truncate">{selectedDriveDoc.supplier || selectedDriveDoc.fileName}</span>
-                                {selectedDriveDoc.fileUrl && (
-                                  <a href={selectedDriveDoc.fileUrl} target="_blank" rel="noreferrer" className="text-emerald-700 font-bold inline-flex items-center gap-0.5 hover:underline shrink-0">
-                                    <span>Drive</span>
-                                    <ExternalLink className="w-3 h-3" />
-                                  </a>
-                                )}
+                            <div className="space-y-2.5">
+                              <div className="p-3 rounded-xl bg-white border border-emerald-200 space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-bold text-slate-900 truncate">{selectedDriveDoc.supplier || selectedDriveDoc.fileName}</span>
+                                  {selectedDriveDoc.fileUrl && (
+                                    <a href={selectedDriveDoc.fileUrl} target="_blank" rel="noreferrer" className="text-emerald-700 font-bold inline-flex items-center gap-0.5 hover:underline shrink-0">
+                                      <span>Drive</span>
+                                      <ExternalLink className="w-3 h-3" />
+                                    </a>
+                                  )}
+                                </div>
+                                <div className="text-slate-500">
+                                  {formatDateYMD(selectedDriveDoc.receiptDate)} · THB {Number(selectedDriveDoc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                </div>
                               </div>
-                              <div className="text-slate-500">
-                                {formatDateYMD(selectedDriveDoc.receiptDate)} · THB {Number(selectedDriveDoc.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                              </div>
+
+                              {/* รูปตัวอย่างสลิปโอนเงิน (Preview) */}
+                              {selectedDriveDoc.fileUrl && (
+                                <div className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                                  <div className="flex items-center justify-between px-3 py-1.5 bg-white border-b border-slate-200">
+                                    <span className="text-[11px] font-bold text-slate-600">ตัวอย่างสลิปโอนเงิน</span>
+                                    <a
+                                      href={selectedDriveDoc.fileUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="text-[11px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-0.5"
+                                    >
+                                      <span>เปิดแท็บใหม่</span>
+                                      <ExternalLink className="w-3 h-3" />
+                                    </a>
+                                  </div>
+                                  <iframe
+                                    key={selectedDriveDoc.id}
+                                    src={selectedDriveDoc.fileUrl.replace(/\/view(\?.*)?$/, '/preview')}
+                                    title="Slip Preview"
+                                    className="w-full h-[320px] bg-white border-0"
+                                    allow="autoplay"
+                                  />
+                                </div>
+                              )}
                             </div>
                           )}
                         </>
@@ -3527,10 +3557,11 @@ export default function AdminModule() {
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                 <div>
                   <label className="font-bold text-slate-600">{L.payDateLabel}</label>
-                  <DateInputYMD
-                    value={payDateInput}
-                    onChange={val => setPayDateInput(val)}
-                    className="mt-1 px-3 py-2 rounded-xl border border-slate-300 font-semibold"
+                  <input
+                    type="date"
+                    value={payDateInput ? String(payDateInput).replace(/\//g, '-').slice(0, 10) : ''}
+                    onChange={e => setPayDateInput(e.target.value)}
+                    className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
                 <div>
