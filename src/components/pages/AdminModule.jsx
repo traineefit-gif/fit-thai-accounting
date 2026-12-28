@@ -868,9 +868,14 @@ export default function AdminModule() {
       ));
 
       const itemsMsg = res?.savedItemsCount > 0 ? ` · บันทึก ${res.savedItemsCount} รายการสินค้าลง TD_AccountingDocument_Items & MD_Item` : '';
+      const expMsg = res?.expenseId
+        ? (res.autoMatched
+            ? ` · 🔗 จับคู่เข้าชุด ${res.expenseId} อัตโนมัติ`
+            : ` · ✨ สร้างรายการ ${res.expenseId} ในหน้าค่าใช้จ่ายบริษัทแล้ว`)
+        : '';
       notify((res?.renamedFile
         ? `ยืนยันและเปลี่ยนชื่อไฟล์เป็น ${res.renamedFile} เรียบร้อย`
-        : `Confirmed: ${inspectingDoc.id}`) + itemsMsg
+        : `Confirmed: ${inspectingDoc.id}`) + expMsg + itemsMsg
       );
       setInspectingDoc(null);
       setDocEditForm(null);
@@ -1215,11 +1220,15 @@ export default function AdminModule() {
                 <div className="flex justify-end gap-1.5" onClick={ev => ev.stopPropagation()}>
                   {(d.track === 'COMPANY' || d.track === 'PETTY_CASH') && !d.expenseId && !d.purchaseId && (
                     <button
-                      onClick={() => setQuickPaidTarget({ item: d, mode: 'document' })}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#0D3A29] text-white text-xs font-bold inline-flex items-center gap-1"
+                      onClick={() => {
+                        setActiveMenu('company-expenses');
+                        setShowAiInbox(true);
+                        setActiveDocId(d.id);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-bold inline-flex items-center gap-1"
                     >
-                      <Zap className="w-3 h-3 text-emerald-300" />
-                      <span>{L.closePaidBtn}</span>
+                      <Link2 className="w-3 h-3 text-emerald-300" />
+                      <span>จับคู่ / สร้าง EXP</span>
                     </button>
                   )}
                   <button
