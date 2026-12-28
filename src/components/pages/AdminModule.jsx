@@ -3355,7 +3355,7 @@ export default function AdminModule() {
       const isExactAmount = Math.abs(Number(payAmountInput || 0) - Number(activePayExp.netPayable || activePayExp.grossAmount || 0)) < 0.01;
 
       return (
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 max-w-4xl">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 max-w-6xl">
           <div className="flex items-center justify-between border-b border-slate-200 pb-4">
             <button onClick={() => setActivePayExpId(null)} className="px-3.5 py-1.5 border border-slate-300 rounded-xl text-xs font-bold hover:bg-slate-50">
               ← {t.payments}
