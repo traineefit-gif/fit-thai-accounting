@@ -3418,11 +3418,53 @@ export default function AdminModule() {
             <div className="p-5 rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/25 space-y-3.5">
               <div className="font-extrabold text-emerald-900 uppercase tracking-wider text-[11px]">{L.paySec2Title}</div>
 
-              {activePayExp.status === 'Paid' ? (
-                <div className="p-4 rounded-xl bg-emerald-100/80 border border-emerald-300 text-emerald-950 font-bold">
-                  ✓ {t.paid} ({formatDateYMD(activePayExp.paymentDate)})
-                </div>
-              ) : (
+              {activePayExp.status === 'Paid' ? (() => {
+                const paidSlipBadge = (activePayExp.bundleBadges || []).find(
+                  b => ['PAY', 'SLIP', 'PAYMENTSLIP'].includes(String(b.code || '').toUpperCase()) && b.url
+                );
+                const paidSlipUrl = paidSlipBadge?.url
+                  || (activePayExp.settlementId ? (settlements.find(s => s.id === activePayExp.settlementId)?.paymentSlipUrl || '') : '')
+                  || (activePayExp.bundleBadges || []).find(b => b.url)?.url
+                  || '';
+                const paidSlipEmbed = paidSlipUrl.includes('/file/d/')
+                  ? paidSlipUrl.replace(/\/view(\?.*)?$/, '/preview')
+                  : paidSlipUrl;
+
+                return (
+                  <div className="space-y-3">
+                    <div className="p-3.5 rounded-xl bg-emerald-100/80 border border-emerald-300 text-emerald-950 font-bold flex items-center justify-between gap-2">
+                      <span>✓ {t.paid} ({formatDateYMD(activePayExp.paymentDate)})</span>
+                      {paidSlipUrl && (
+                        <a
+                          href={paidSlipUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs text-emerald-800 hover:underline inline-flex items-center gap-1 shrink-0"
+                        >
+                          <span>เปิดแท็บใหม่</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                    </div>
+
+                    {paidSlipEmbed ? (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                        <iframe
+                          key={activePayExp.id}
+                          src={paidSlipEmbed}
+                          title="Payment Slip Evidence"
+                          className="w-full h-[380px] bg-white border-0"
+                          allow="autoplay"
+                        />
+                      </div>
+                    ) : (
+                      <div className="p-4 rounded-xl bg-white border border-dashed border-slate-300 text-center text-slate-400">
+                        ไม่พบไฟล์สลิปแนบสำหรับรายการนี้
+                      </div>
+                    )}
+                  </div>
+                );
+              })() : (
                 <>
                   <div className="grid grid-cols-3 gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
                     <button
