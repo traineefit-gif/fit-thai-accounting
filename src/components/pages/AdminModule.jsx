@@ -2587,18 +2587,47 @@ export default function AdminModule() {
                                 </div>
                               )}
                             </div>
-                            {item.url && (
-                              <a
-                                href={item.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={ev => ev.stopPropagation()}
-                                className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-emerald-800 font-bold inline-flex items-center gap-1 shrink-0"
-                              >
-                                <span>เปิดไฟล์</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            )}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {item.url && (
+                                <a
+                                  href={item.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  onClick={ev => ev.stopPropagation()}
+                                  className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-emerald-800 font-bold inline-flex items-center gap-1"
+                                >
+                                  <span>เปิดไฟล์</span>
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                              {editingExp.originType === 'COMPANY_DIRECT' && (
+                                <button
+                                  type="button"
+                                  onClick={async (ev) => {
+                                    ev.stopPropagation();
+                                    const docIdMatch = String(item.title || item.label || '').match(/DOC[0-9A-Za-z_-]+/);
+                                    const targetDocId = docIdMatch ? docIdMatch[0] : '';
+                                    const targetDoc = documents.find(d => d.id === targetDocId);
+                                    if (!targetDoc) return notify('ไม่พบรหัสเอกสารสำหรับยกเลิกจับคู่', 'warning');
+                                    try {
+                                      await callGAS('unlinkDocumentFromExpense', {
+                                        fy: targetDoc.fy,
+                                        row: targetDoc.row,
+                                        docId: targetDoc.id,
+                                        expenseId: editingExp.id
+                                      });
+                                      notify(`ยกเลิกการจับคู่ ${targetDoc.id} เรียบร้อย`);
+                                      refreshAllData(true);
+                                    } catch (err) {
+                                      notify(`ยกเลิกจับคู่ไม่สำเร็จ: ${err.message}`, 'error');
+                                    }
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs"
+                                >
+                                  ✕ ยกเลิกจับคู่
+                                </button>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
