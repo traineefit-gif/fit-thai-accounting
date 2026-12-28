@@ -897,7 +897,10 @@ export default function AdminModule() {
   ), [confirmedCompanyDocs]);
 
   const driveSlipDocs = useMemo(() => documents.filter(
-    d => ['PAYMENTSLIP', 'SLIP', 'BANKSTMT'].includes(String(d.docType || '').toUpperCase()) && !d.expenseId && !d.purchaseId
+    d => d.track === 'COMPANY'
+      && ['PAYMENTSLIP', 'SLIP', 'BANKSTMT'].includes(String(d.docType || '').toUpperCase())
+      && !d.expenseId
+      && !d.purchaseId
   ), [documents]);
 
   const submittedSets = settlements.filter(s => s.status === 'Submitted');
