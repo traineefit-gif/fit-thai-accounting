@@ -1,4 +1,4 @@
-﻿export const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzN_1kHi57bnzAl95Ou1RZC24OgXg-6EfIbPnnTjaMJmgGZwwRHDVHiNbS57LLHzA8D/exec';
+﻿export const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbw-aCMvOHY6i08vgrCTRjIYuAVRzNrFrNaEuuJ1Ko_hJLJWfhRNzoFDQh_UPvshGMER/exec';
 
 function getStoredUserEmail() {
   try {
