@@ -985,21 +985,22 @@ export default function AdminModule() {
 
   const openPaymentDetail = (exp) => {
     setActivePayExpId(exp.id);
-    setPayAmountInput(Number(exp.netPayable || exp.grossAmount || 0));
+    const targetAmt = Number(exp.netPayable || exp.grossAmount || 0);
+    setPayAmountInput(targetAmt);
     setPayDateInput(new Date().toISOString().slice(0, 10));
     setUploadedSlipFile(null);
 
-    const exactSlip = driveSlipDocs.find(d => Math.abs(Number(d.amount || 0) - Number(exp.netPayable || 0)) < 1);
+    const exactSlip = driveSlipDocs.find(
+      d => Math.abs(Number(d.amount || 0) - targetAmt) < 1
+    );
     if (exactSlip) {
       setPaySlipMode('drive');
       setSelectedDriveDocId(exactSlip.id);
       if (exactSlip.receiptDate) {
         setPayDateInput(String(exactSlip.receiptDate).replace(/\//g, '-').slice(0, 10));
       }
-    } else if (driveSlipDocs.length > 0) {
-      setPaySlipMode('drive');
-      setSelectedDriveDocId(driveSlipDocs[0].id);
     } else {
+      // ไม่เจอสลิปที่ยอดตรงกัน -> สลับไปโหมดอัปโหลดสลิปใหม่ทันที ไม่หยิบใบอื่นมามั่ว
       setPaySlipMode('upload');
       setSelectedDriveDocId('');
     }
@@ -1226,7 +1227,7 @@ export default function AdminModule() {
               nowrap: true,
               render: d => (
                 <div className="flex justify-end gap-1.5" onClick={ev => ev.stopPropagation()}>
-                  {(d.track === 'COMPANY' || d.track === 'PETTY_CASH') && !d.expenseId && !d.purchaseId && (
+                  {d.status === 'Confirmed' && (d.track === 'COMPANY' || d.track === 'PETTY_CASH') && !d.expenseId && !d.purchaseId && (
                     <button
                       onClick={() => {
                         setActiveMenu('company-expenses');
