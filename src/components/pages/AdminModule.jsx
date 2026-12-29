@@ -9,6 +9,9 @@ import { callGAS } from '../../services/gasApi';
 import { DataTable, StatusBadge, KpiCard, Modal, DateInputYMD, formatDateYMD } from '../common/SharedUI';
 import { QuickPaidExpenseModal } from '../common/QuickPaidExpenseModal';
 
+const [summaryMonth, setSummaryMonth] = useState('');
+const [summaryTab, setSummaryTab] = useState('WAITING'); // 'WAITING' | 'PAID'
+
 const BADGE_COLORS = {
   INV: 'bg-blue-50 text-blue-700 border-blue-200',
   TAX: 'bg-indigo-50 text-indigo-700 border-indigo-200',
@@ -4333,18 +4336,242 @@ export default function AdminModule() {
   }
 
   // 5. SUMMARY / 6. ARCHIVE / 7. SETTINGS
+   // 5. SUMMARY (สรุปภาพรวมรายจ่าย พร้อมกราฟและตัวกรองเดือน)
+
   if (activeMenu === 'summary') {
+    const getYm = (d) => String(d || '').replace(/\//g, '-').slice(0, 7);
+
+    // กรองตามเดือนที่เลือก (ถ้าว่าง = ดูทั้งหมด)
+    const scopedExpenses = summaryMonth
+      ? enrichedExpenses.filter(e => getYm(e.docDate || e.paymentDate) === summaryMonth)
+      : enrichedExpenses;
+    const totalAmt = scopedExpenses.reduce((s, e) => s + Number(e.grossAmount || 0), 0);
+    const paidList = scopedExpenses.filter(e => e.status === 'Paid');
+    const waitingList = scopedExpenses.filter(e => e.status === 'Waiting Payment');
+    const paidAmt = paidList.reduce((s, e) => s + Number(e.netPayable || e.grossAmount || 0), 0);
+    const waitingAmt = waitingList.reduce((s, e) => s + Number(e.netPayable || e.grossAmount || 0), 0);
+
+    // แยกยอดตาม Track (สำหรับกราฟโดนัท)
+
+    const companyAmt = scopedExpenses.filter(e => e.originType === 'COMPANY_DIRECT').reduce((s, e) => s + Number(e.grossAmount || 0), 0);
+    const staffAmt = scopedExpenses.filter(e => e.originType === 'STAFF_REIMBURSEMENT').reduce((s, e) => s + Number(e.grossAmount || 0), 0);
+    const pettyAmt = scopedExpenses.filter(e => String(e.originType || '').startsWith('PETTY_CASH')).reduce((s, e) => s + Number(e.grossAmount || 0), 0);
+    const trackTotal = Math.max(companyAmt + staffAmt + pettyAmt, 1);
+    const companyPct = Math.round((companyAmt / trackTotal) * 100);
+    const staffPct = Math.round((staffAmt / trackTotal) * 100);
+    const pettyPct = Math.max(0, 100 - companyPct - staffPct);
+
+    // ข้อมูลกราฟแท่งเปรียบเทียบรายเดือน (6 เดือนล่าสุดจากข้อมูลจริง)
+
+    const monthlyMap = {};
+    enrichedExpenses.forEach(e => {
+      const ym = getYm(e.docDate || e.paymentDate);
+      if (!/^\d{4}-\d{2}$/.test(ym)) return;
+      if (!monthlyMap[ym]) monthlyMap[ym] = { ym, paid: 0, waiting: 0, total: 0 };
+      const amt = Number(e.grossAmount || 0);
+      monthlyMap[ym].total += amt;
+      if (e.status === 'Paid') monthlyMap[ym].paid += Number(e.netPayable || amt);
+      else if (e.status === 'Waiting Payment') monthlyMap[ym].waiting += Number(e.netPayable || amt);
+    });
+    const monthlyBars = Object.values(monthlyMap)
+      .sort((a, b) => a.ym.localeCompare(b.ym))
+      .slice(-6);
+    const maxBarVal = Math.max(...monthlyBars.map(m => m.total), 1);
+
+    // รายการในตารางด้านล่าง
+    const tableList = (summaryTab === 'WAITING' ? waitingList : paidList)
+      .sort((a, b) => String(b.paymentDate || b.docDate || '').localeCompare(String(a.paymentDate || a.docDate || '')))
+      .slice(0, 10);
     return (
       <div className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <KpiCard badge={t.summaryTotal} amount={enrichedExpenses.reduce((s, e) => s + Number(e.grossAmount || 0), 0)} />
-          <KpiCard badge={t.summaryPaid} badgeColor="bg-emerald-100 text-emerald-800" amountColor="text-emerald-700" amount={enrichedExpenses.filter(e => e.status === 'Paid').reduce((s, e) => s + Number(e.netPayable || 0), 0)} />
-          <KpiCard badge={t.summaryUnpaid} badgeColor="bg-amber-100 text-amber-800" amountColor="text-amber-600" amount={enrichedExpenses.filter(e => e.status === 'Waiting Payment').reduce((s, e) => s + Number(e.netPayable || 0), 0)} />
+        {/* แถบตัวกรองเดือน */}
+        <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="font-extrabold text-sm text-slate-900">สรุปภาพรวมรายจ่าย (Summary Dashboard)</div>
+            <div className="text-[11px] text-slate-500">
+              {summaryMonth ? `ข้อมูลประจำเดือน ${summaryMonth}` : 'แสดงข้อมูลรวมทั้งหมดทุกเดือน'} · {scopedExpenses.length} {L.unitItems}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <input
+              type="month"
+              value={summaryMonth}
+              onChange={e => setSummaryMonth(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 font-semibold"
+            />
+            {summaryMonth && (
+              <button
+                type="button"
+                onClick={() => setSummaryMonth('')}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-bold text-slate-700">
+                {L.allMonths}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* KPI Cards 3 ใบหลัก */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <KpiCard badge={t.summaryTotal} amount={totalAmt} />
+          <KpiCard badge={t.summaryPaid} badgeColor="bg-emerald-100 text-emerald-800" amountColor="text-emerald-700" amount={paidAmt} />
+          <KpiCard badge={t.summaryUnpaid} badgeColor="bg-amber-100 text-amber-800" amountColor="text-amber-600" amount={waitingAmt} />
+        </div>
+
+        {/* โซนกราฟ: แท่งเปรียบเทียบรายเดือน + โดนัทแยกตาม Track */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* กราฟแท่งรายเดือน */}
+          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <div className="font-extrabold text-sm text-slate-900">แนวโน้มรายจ่ายรายเดือน</div>
+                <div className="text-[11px] text-slate-400">ย้อนหลังสูงสุด 6 เดือน (คลิกแท่งเพื่อกรองเดือน)</div>
+              </div>
+              <div className="flex items-center gap-3 text-[11px] font-bold">
+                <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#0D3A29] inline-block" />จ่ายแล้ว</span>
+                <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block" />รอจ่าย</span>
+              </div>
+            </div>
+
+            {monthlyBars.length === 0 ? (
+              <div className="h-44 flex items-center justify-center text-xs text-slate-400">ยังไม่มีข้อมูลรายเดือน</div>
+            ) : (
+              <div className="h-48 flex items-end justify-around gap-3 pt-4 border-b border-slate-200">
+                {monthlyBars.map(m => {
+                  const totalH = Math.max(8, Math.round((m.total / maxBarVal) * 100));
+                  const paidH = m.total > 0 ? Math.round((m.paid / m.total) * 100) : 0;
+                  const active = summaryMonth === m.ym;
+                  return (
+                    <button
+                      key={m.ym}
+                      type="button"
+                      onClick={() => setSummaryMonth(active ? '' : m.ym)}
+                      className={`flex-1 flex flex-col items-center gap-1.5 group focus:outline-none ${active ? 'opacity-100' : 'opacity-90 hover:opacity-100'}`}
+                      title={`${m.ym}: รวม ฿${m.total.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                    >
+                      <span className="text-[10px] font-bold text-slate-600 group-hover:text-[#0D3A29]">
+                        ฿{m.total >= 1000 ? `${(m.total / 1000).toFixed(1)}k` : m.total.toFixed(0)}
+                      </span>
+                      <div
+                        className={`w-full max-w-[44px] rounded-t-lg overflow-hidden bg-amber-400 flex flex-col justify-end transition-all ${active ? 'ring-2 ring-[#0D3A29]' : ''}`}
+                        style={{ height: `${totalH}%` }}
+                      >
+                        <div className="w-full bg-[#0D3A29]" style={{ height: `${paidH}%` }} />
+                      </div>
+                      <span className={`text-[11px] font-mono ${active ? 'font-black text-[#0D3A29]' : 'text-slate-500'}`}>
+                        {m.ym.slice(2)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* กราฟโดนัทแยกตามประเภท (Track) */}
+          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between">
+            <div className="mb-3">
+              <div className="font-extrabold text-sm text-slate-900">สัดส่วนแยกตามประเภท</div>
+              <div className="text-[11px] text-slate-400">บิลบริษัท · เบิกพนักงาน · เงินสดย่อย</div>
+            </div>
+            <div className="flex flex-col sm:flex-row items-center gap-5 my-auto">
+              <div
+                className="w-36 h-36 rounded-full flex items-center justify-center shrink-0"
+                style={{
+                  background: `conic-gradient(#0D3A29 0% ${companyPct}%, #7C3AED ${companyPct}% ${companyPct + staffPct}%, #0D9488 ${companyPct + staffPct}% 100%)`
+                }}
+              >
+                <div className="w-24 h-24 rounded-full bg-white flex flex-col items-center justify-center text-center shadow-inner">
+                  <span className="text-[10px] text-slate-400 font-bold">รวมทั้งหมด</span>
+                  <span className="text-xs font-black text-slate-900">
+                    ฿{totalAmt >= 1000 ? `${(totalAmt / 1000).toFixed(1)}k` : totalAmt.toFixed(0)}
+                  </span>
+                </div>
+              </div>
+              <div className="flex-1 w-full space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 font-semibold text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#0D3A29]" /> บิลบริษัท ({companyPct}%)
+                  </span>
+                  <span className="font-extrabold text-slate-900">฿{companyAmt.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 font-semibold text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-full bg-violet-600" /> เบิกพนักงาน ({staffPct}%)
+                  </span>
+                  <span className="font-extrabold text-slate-900">฿{staffAmt.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 font-semibold text-slate-700">
+                    <span className="w-2.5 h-2.5 rounded-full bg-teal-600" /> เงินสดย่อย ({pettyPct}%)
+                  </span>
+                  <span className="font-extrabold text-slate-900">฿{pettyAmt.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ตารางรายการด้านล่าง */}
+        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setSummaryTab('WAITING')}
+                className={`px-3.5 py-1.5 rounded-lg font-extrabold transition ${
+                  summaryTab === 'WAITING' ? 'bg-amber-500 text-slate-950' : 'bg-white border border-slate-300 text-slate-600'
+                }`}
+              >
+
+                ⏳ รอชำระเงิน ({waitingList.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setSummaryTab('PAID')}
+                className={`px-3.5 py-1.5 rounded-lg font-extrabold transition ${
+                  summaryTab === 'PAID' ? 'bg-[#0D3A29] text-white' : 'bg-white border border-slate-300 text-slate-600'
+                }`}
+              >
+                ✓ ชำระแล้วล่าสุด ({paidList.length})
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveMenu('payments')}
+              className="text-xs font-bold text-[#0D3A29] hover:underline"
+            >
+              ไปหน้าการชำระเงินทั้งหมด →
+            </button>
+          </div>
+          <DataTable
+            data={tableList}
+            emptyText={summaryTab === 'WAITING' ? 'ไม่มีรายการรอชำระเงิน' : 'ไม่มีรายการที่ชำระแล้วในช่วงนี้'}
+            columns={[
+              { header: t.colRefNo, nowrap: true, render: e => <span className="font-mono font-bold text-[#0D3A29]">{e.settlementId || e.shortId}</span> },
+              { header: 'วันที่', nowrap: true, render: e => formatDateYMD(summaryTab === 'PAID' ? (e.paymentDate || e.docDate) : e.docDate) },
+              { header: t.colPayee, accessor: 'supplier' },
+              { header: t.colDescription, accessor: 'title' },
+              { header: L.colAmount, align: 'right', nowrap: true, render: e => <span className="font-extrabold">฿ {Number(e.netPayable || e.grossAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span> },
+              {
+                header: t.colActions,
+                align: 'right',
+                nowrap: true,
+                render: e => (
+                  <button
+                    type="button"
+                    onClick={() => { setActiveMenu('payments'); openPaymentDetail(e); }}
+                    className="px-3 py-1.5 rounded-lg bg-[#0D3A29] hover:bg-[#15523B] text-white text-xs font-bold"
+                  >
+                    {e.status === 'Paid' ? 'ดูหลักฐาน' : 'จ่ายเงิน →'}
+                  </button>
+                )
+              }
+            ]}
+          />
         </div>
       </div>
     );
   }
-
   if (activeMenu === 'settings' || activeMenu === 'archive') {
     const filteredDocs = documents.filter(d =>
       String(d.supplier || '').toLowerCase().includes(archiveQuery.toLowerCase()) ||
