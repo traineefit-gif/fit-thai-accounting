@@ -9,9 +9,6 @@ import { callGAS } from '../../services/gasApi';
 import { DataTable, StatusBadge, KpiCard, Modal, DateInputYMD, formatDateYMD } from '../common/SharedUI';
 import { QuickPaidExpenseModal } from '../common/QuickPaidExpenseModal';
 
-const [summaryMonth, setSummaryMonth] = useState('');
-const [summaryTab, setSummaryTab] = useState('WAITING'); // 'WAITING' | 'PAID'
-
 const BADGE_COLORS = {
   INV: 'bg-blue-50 text-blue-700 border-blue-200',
   TAX: 'bg-indigo-50 text-indigo-700 border-indigo-200',
@@ -725,6 +722,8 @@ export default function AdminModule() {
   const [staffExpStatusFilter, setStaffExpStatusFilter] = useState('ALL');
   const [supplierQuery, setSupplierQuery] = useState('');
   const [settingsTab, setSettingsTab] = useState('SUPPLIERS');
+  const [summaryMonth, setSummaryMonth] = useState('');
+  const [summaryTab, setSummaryTab] = useState('WAITING'); // 'WAITING' | 'PAID'
   const [pcSearch, setPcSearch] = useState('');
   const [pcPeriodFilter, setPcPeriodFilter] = useState('INIT');
 
